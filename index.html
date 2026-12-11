@@ -7,6 +7,7 @@
 <meta name="color-scheme" content="dark">
 <title>WAnis - Web Animate Studio</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.7.2/css/all.min.css" crossorigin="anonymous">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Comic+Neue:wght@400;700&display=swap" rel="stylesheet">
@@ -525,6 +526,18 @@
   .import-progress .steps-log .fail::before { content: '✗ '; color: #f85149; }
   .import-progress .steps-log .run::before { content: '⋯ '; color: var(--accent); }
   #manualImportText { font-family: var(--font) !important; }
+  /* Font Awesome icons */
+  button i, h2 i, .status-icon { pointer-events: none; }
+  .controls button i, .modal-content button i, .share-actions button i { width: 1.15em; text-align: center; }
+  .tool-btn > span:first-child { line-height: 1; }
+  .tool-btn i { font-size: 20px; }
+  .import-file-drop .big-icon i { font-size: 32px; }
+  .frame-actions button i { font-size: 14px; }
+  #restoreFrameBtn .cnt { font-size: 11px; font-weight: 700; margin-left: 2px; }
+  .fa-circle-check { color: #3fb950; }
+  .fa-triangle-exclamation { color: #d29922; }
+  .fa-circle-xmark { color: #f85149; }
+  button.success .fa-circle-check, button.success .fa-triangle-exclamation { color: inherit; }
 
   /* ===== Mobile / touch ===== */
   html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
@@ -605,34 +618,34 @@
 
 <div class="header">
   <div class="logo-group">
-    <div class="logo">🎬 <span>WAnis</span><small>Web Animate Studio</small><span class="ver">r3</span></div>
+    <div class="logo"><i class="fa-solid fa-clapperboard" style="color:var(--accent)" aria-hidden="true"></i> <span>WAnis</span><small>Web Animate Studio</small><span class="ver">r4</span></div>
     <div class="project-badge hidden" id="projectBadge">Untitled</div>
   </div>
   <div class="controls">
-    <button id="projectsBtn" data-tip="Projects|Create, switch, rename, or delete projects">Projects</button>
-    <button id="importBtn" data-tip="Import|Open a .wanis file, paste data, or load from URL|I">📥 Import</button>
-    <button id="shareBtn" data-tip="Share|Get a link anyone can open">Share</button>
-    <button id="sizeBtn" data-tip="Canvas size|Change width and height">Size</button>
-    <button id="playBtn" class="success" data-tip="Play|Preview your animation|Space">▶ Play</button>
-    <button id="stopBtn" data-tip="Stop|Stop playback|Space">⏹ Stop</button>
-    <button id="undoBtn" data-tip="Undo|Take back the last thing|Ctrl+Z">↶ Undo</button>
-    <button id="redoBtn" data-tip="Redo|Put it back|Ctrl+Y">↷ Redo</button>
-    <button id="clearBtn" data-tip="Clear|Clear current frame or all frames">🗑 Clear</button>
-    <button id="exportGifBtn" data-tip="GIF|Save animation as a GIF|Shift+click = instant download">GIF</button>
-    <button id="exportMp4Btn" data-tip="Video|Save as MP4 (or WebM if needed)|Shift+click = instant">MP4</button>
-    <button id="exportPngBtn" data-tip="PNG|Save current frame as image|Shift+click = instant">PNG</button>
+    <button id="projectsBtn" data-tip="Projects|Create, switch, rename, or delete projects"><i class="fa-solid fa-folder-open" aria-hidden="true"></i> Projects</button>
+    <button id="importBtn" data-tip="Import|Open a .wanis file, paste data, or load from URL|I"><i class="fa-solid fa-file-import" aria-hidden="true"></i> Import</button>
+    <button id="shareBtn" data-tip="Share|Get a link anyone can open"><i class="fa-solid fa-share-nodes" aria-hidden="true"></i> Share</button>
+    <button id="sizeBtn" data-tip="Canvas size|Change width and height"><i class="fa-solid fa-expand" aria-hidden="true"></i> Size</button>
+    <button id="playBtn" class="success" data-tip="Play|Preview your animation|Space"><i class="fa-solid fa-play" aria-hidden="true"></i> Play</button>
+    <button id="stopBtn" data-tip="Stop|Stop playback|Space"><i class="fa-solid fa-stop" aria-hidden="true"></i> Stop</button>
+    <button id="undoBtn" data-tip="Undo|Take back the last thing|Ctrl+Z"><i class="fa-solid fa-rotate-left" aria-hidden="true"></i> Undo</button>
+    <button id="redoBtn" data-tip="Redo|Put it back|Ctrl+Y"><i class="fa-solid fa-rotate-right" aria-hidden="true"></i> Redo</button>
+    <button id="clearBtn" data-tip="Clear|Clear current frame or all frames"><i class="fa-solid fa-broom" aria-hidden="true"></i> Clear</button>
+    <button id="exportGifBtn" data-tip="GIF|Save animation as a GIF|Shift+click = instant download"><i class="fa-solid fa-photo-film" aria-hidden="true"></i> GIF</button>
+    <button id="exportMp4Btn" data-tip="Video|Save as MP4 (or WebM if needed)|Shift+click = instant"><i class="fa-solid fa-video" aria-hidden="true"></i> MP4</button>
+    <button id="exportPngBtn" data-tip="PNG|Save current frame as image|Shift+click = instant"><i class="fa-solid fa-image" aria-hidden="true"></i> PNG</button>
   </div>
 </div>
 
 <div class="main" id="mainArea">
   <div class="toolbar" id="toolbar">
-    <button type="button" class="tool-btn active" data-tool="pen" aria-pressed="true" data-tip="Pen|Draw freehand|B"><span>✏️</span><span class="label">Pen</span><span class="kbd-badge">B</span></button>
-    <button type="button" class="tool-btn" data-tool="eraser" aria-pressed="false" data-tip="Eraser|Paint to erase strokes|E"><span>🧽</span><span class="label">Eraser</span><span class="kbd-badge">E</span></button>
-    <button type="button" class="tool-btn" data-tool="line" aria-pressed="false" data-tip="Line|Straight line|L"><span>📏</span><span class="label">Line</span><span class="kbd-badge">L</span></button>
-    <button type="button" class="tool-btn" data-tool="rect" aria-pressed="false" data-tip="Rectangle|Drag to draw a box|R"><span>⬜</span><span class="label">Rect</span><span class="kbd-badge">R</span></button>
-    <button type="button" class="tool-btn" data-tool="circle" aria-pressed="false" data-tip="Circle|Drag to draw an ellipse|C"><span>⭕</span><span class="label">Circle</span><span class="kbd-badge">C</span></button>
-    <button type="button" class="tool-btn" data-tool="fill" aria-pressed="false" data-tip="Fill|Bucket-fill a region|F"><span>🪣</span><span class="label">Fill</span><span class="kbd-badge">F</span></button>
-    <button type="button" class="tool-btn" data-tool="text" aria-pressed="false" data-tip="Text|Click empty space to add, drag text to move|T"><span>🔤</span><span class="label">Text</span><span class="kbd-badge">T</span></button>
+    <button type="button" class="tool-btn active" data-tool="pen" aria-pressed="true" data-tip="Pen|Draw freehand|B"><span><i class="fa-solid fa-pen" aria-hidden="true"></i></span><span class="label">Pen</span><span class="kbd-badge">B</span></button>
+    <button type="button" class="tool-btn" data-tool="eraser" aria-pressed="false" data-tip="Eraser|Paint to erase strokes|E"><span><i class="fa-solid fa-eraser" aria-hidden="true"></i></span><span class="label">Eraser</span><span class="kbd-badge">E</span></button>
+    <button type="button" class="tool-btn" data-tool="line" aria-pressed="false" data-tip="Line|Straight line|L"><span><i class="fa-solid fa-slash" aria-hidden="true"></i></span><span class="label">Line</span><span class="kbd-badge">L</span></button>
+    <button type="button" class="tool-btn" data-tool="rect" aria-pressed="false" data-tip="Rectangle|Drag to draw a box|R"><span><i class="fa-regular fa-square" aria-hidden="true"></i></span><span class="label">Rect</span><span class="kbd-badge">R</span></button>
+    <button type="button" class="tool-btn" data-tool="circle" aria-pressed="false" data-tip="Circle|Drag to draw an ellipse|C"><span><i class="fa-regular fa-circle" aria-hidden="true"></i></span><span class="label">Circle</span><span class="kbd-badge">C</span></button>
+    <button type="button" class="tool-btn" data-tool="fill" aria-pressed="false" data-tip="Fill|Bucket-fill a region|F"><span><i class="fa-solid fa-fill-drip" aria-hidden="true"></i></span><span class="label">Fill</span><span class="kbd-badge">F</span></button>
+    <button type="button" class="tool-btn" data-tool="text" aria-pressed="false" data-tip="Text|Click empty space to add, drag text to move|T"><span><i class="fa-solid fa-font" aria-hidden="true"></i></span><span class="label">Text</span><span class="kbd-badge">T</span></button>
     <div class="color-pair">
       <input type="color" id="colorPicker" class="color-picker" value="#000000" aria-label="Pen color" data-tip="Pen color|Used by pen, shapes, and text">
       <span>Pen</span>
@@ -667,15 +680,15 @@
     <input type="number" id="fpsInput" value="12" min="1" max="60" step="1">
   </div>
   <div class="frame-actions">
-    <button id="copyFrameBtn" aria-label="Copy frame" data-tip="Copy frame|Copy current frame|Ctrl+C">📋</button>
-    <button id="pasteFrameBtn" aria-label="Paste frame" data-tip="Paste frame|Paste copied frame|Ctrl+V">📄</button>
-    <button id="deleteFrameBtn" aria-label="Delete frame" data-tip="Delete frame|Remove current frame|Del">🗑</button>
-    <button id="restoreFrameBtn" aria-label="Restore frame" data-tip="Restore|Bring back last deleted|Alt+Z">♻</button>
+    <button id="copyFrameBtn" aria-label="Copy frame" data-tip="Copy frame|Copy current frame|Ctrl+C"><i class="fa-solid fa-copy" aria-hidden="true"></i></button>
+    <button id="pasteFrameBtn" aria-label="Paste frame" data-tip="Paste frame|Paste copied frame|Ctrl+V"><i class="fa-solid fa-paste" aria-hidden="true"></i></button>
+    <button id="deleteFrameBtn" aria-label="Delete frame" data-tip="Delete frame|Remove current frame|Del"><i class="fa-solid fa-trash-can" aria-hidden="true"></i></button>
+    <button id="restoreFrameBtn" aria-label="Restore frame" data-tip="Restore|Bring back last deleted|Alt+Z"><i class="fa-solid fa-trash-can-arrow-up" aria-hidden="true"></i></button>
   </div>
   <div class="frames-strip-wrap" id="framesStripWrap">
     <div class="frames-container" id="framesContainer"></div>
   </div>
-  <button class="add-frame" id="addFrameBtn" data-tip="Add frame|Insert blank frame after current">+</button>
+  <button class="add-frame" id="addFrameBtn" data-tip="Add frame|Insert blank frame after current"><i class="fa-solid fa-plus" aria-hidden="true"></i></button>
 </div>
 
 <div class="modal" id="modal">
@@ -694,7 +707,7 @@
   <div class="modal-content">
     <h2>Projects</h2>
     <p id="projectsStorageWarning" class="storage-warning" style="display:none;">
-      ⚠️ <strong>Heads up!</strong> Browser storage is locked down here, so projects won't survive a reload. Keep this tab open!
+      <i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> <strong>Heads up!</strong> Browser storage is locked down here, so projects won't survive a reload. Keep this tab open!
     </p>
     <div id="projectList" class="project-list"></div>
     <div class="modal-buttons">
@@ -766,18 +779,18 @@
 
 <div class="modal" id="importModal">
   <div class="modal-content">
-    <h2>📥 Import Project</h2>
+    <h2><i class="fa-solid fa-file-import" aria-hidden="true"></i> Import Project</h2>
     <p>Bring in a project from a <code>.wanis</code> file, pasted data, or a share URL.</p>
 
     <div class="import-tabs">
-      <button class="import-tab active" data-import-tab="file">📁 File</button>
-      <button class="import-tab" data-import-tab="paste">📋 Paste</button>
-      <button class="import-tab" data-import-tab="url">🔗 URL</button>
+      <button class="import-tab active" data-import-tab="file"><i class="fa-solid fa-folder-open" aria-hidden="true"></i> File</button>
+      <button class="import-tab" data-import-tab="paste"><i class="fa-solid fa-paste" aria-hidden="true"></i> Paste</button>
+      <button class="import-tab" data-import-tab="url"><i class="fa-solid fa-link" aria-hidden="true"></i> URL</button>
     </div>
 
     <div class="import-tab-panel active" data-import-panel="file">
       <div class="import-file-drop" id="importFileDrop">
-        <span class="big-icon">📁</span>
+        <span class="big-icon"><i class="fa-solid fa-cloud-arrow-up" aria-hidden="true"></i></span>
         Drop a <strong>.wanis</strong> or <strong>.txt</strong> file here, or click to browse
         <span class="filename" id="importFileName" style="display:none;"></span>
       </div>
@@ -806,7 +819,7 @@
     <div class="import-error" id="importError"></div>
 
     <div class="modal-buttons">
-      <button id="importSubmitBtn" class="success">📥 Import</button>
+      <button id="importSubmitBtn" class="success"><i class="fa-solid fa-file-import" aria-hidden="true"></i> Import</button>
       <button id="importCancelBtn">Cancel</button>
     </div>
   </div>
@@ -992,6 +1005,7 @@ function toast(msg, duration) {
   }, duration);
 }
 
+const ico = n => '<i class="fa-solid fa-' + n + '" aria-hidden="true"></i>';
 function escapeHtml(s) {
   return String(s).replace(/[&<>"']/g, c => ({
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
@@ -1182,7 +1196,7 @@ function addWanisDownloadButton(hash) {
   if (old) old.remove();
   const b = document.createElement('button');
   b.id = 'wanisDlBtn';
-  b.textContent = '💾 Download .wanis file';
+  b.innerHTML = ico('floppy-disk') + ' Download .wanis file';
   b.onclick = () => saveBlob(new Blob([hash], { type: 'text/plain' }), projectSlug() + '.wanis');
   document.getElementById('closeShareBtn').before(b);
 }
@@ -1197,7 +1211,7 @@ async function shareCurrentProject() {
   const qrBox = document.getElementById('shareQrBox');
   const actionsEl = document.getElementById('shareActions');
 
-  status.textContent = 'Packing your project… 📦';
+  status.innerHTML = ico('spinner fa-spin') + ' Packing your project…';
   urlInput.style.display = 'none';
   urlInput.value = '';
   qrBox.style.display = 'none';
@@ -1224,11 +1238,11 @@ async function shareCurrentProject() {
     if (urlFits) {
       urlInput.style.display = 'block';
       urlInput.value = directUrl;
-      status.textContent = `✅ Link ready! ${kb} KB — anyone can open it`;
+      status.innerHTML = `${ico('circle-check')} Link ready! ${kb} KB — anyone can open it`;
 
       actionsEl.innerHTML = `
-        <button id="copyShareUrlBtn" class="success">📋 Copy link</button>
-        <button id="qrShareBtn">📱 Show QR code</button>
+        <button id="copyShareUrlBtn" class="success">${ico('copy')} Copy link</button>
+        <button id="qrShareBtn">${ico('qrcode')} Show QR code</button>
       `;
 
       document.getElementById('copyShareUrlBtn').onclick = () => copyTextToClipboard(directUrl);
@@ -1237,42 +1251,42 @@ async function shareCurrentProject() {
         const box = document.getElementById('shareQrBox');
         if (box.style.display === 'flex') {
           box.style.display = 'none';
-          document.getElementById('qrShareBtn').textContent = '📱 Show QR code';
+          document.getElementById('qrShareBtn').innerHTML = ico('qrcode') + ' Show QR code';
         } else {
           showQr(directUrl);
-          document.getElementById('qrShareBtn').textContent = '❌ Hide QR';
+          document.getElementById('qrShareBtn').innerHTML = ico('xmark') + ' Hide QR';
         }
       };
     } else {
-      status.textContent = `⚠️ Project is ${kb} KB — too big for a plain link. Upload it so anyone can open it (no download needed):`;
-      actionsEl.innerHTML = '<button id="uploadPasteBtn" class="success">☁️ Upload & get shareable link</button><button id="manualCopyBtn">📝 Copy raw data manually</button>';
+      status.innerHTML = `${ico('triangle-exclamation')} Project is ${kb} KB — too big for a plain link. Upload it so anyone can open it (no download needed):`;
+      actionsEl.innerHTML = '<button id="uploadPasteBtn" class="success">' + ico('cloud-arrow-up') + ' Upload & get shareable link</button><button id="manualCopyBtn">' + ico('clipboard') + ' Copy raw data manually</button>';
 
       document.getElementById('uploadPasteBtn').onclick = async () => {
         const btn = document.getElementById('uploadPasteBtn');
-        btn.disabled = true; btn.textContent = '☁️ Uploading…';
+        btn.disabled = true; btn.innerHTML = ico('spinner fa-spin') + ' Uploading…';
         try {
           const { url } = await uploadToPaste(hash);
           const importUrl = baseUrl + '#paste=' + encodeURIComponent(url);
           urlInput.style.display = 'block';
           urlInput.value = importUrl;
-          status.textContent = '✅ Uploaded! Share this link:';
+          status.innerHTML = ico('circle-check') + ' Uploaded! Share this link:';
           actionsEl.innerHTML = `
-            <button id="copyShareUrlBtn" class="success">📋 Copy link</button>
-            <button id="qrShareBtn">📱 Show QR code</button>
+            <button id="copyShareUrlBtn" class="success">${ico('copy')} Copy link</button>
+            <button id="qrShareBtn">${ico('qrcode')} Show QR code</button>
             <p style="font-size:11px;color:#888;margin:8px 0;text-align:center;">Backup: <a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer" style="color:#58a6ff;">${escapeHtml(url)}</a></p>
           `;
           document.getElementById('copyShareUrlBtn').onclick = () => copyTextToClipboard(importUrl);
           document.getElementById('qrShareBtn').onclick = () => showQr(importUrl);
           toast('Uploaded! Share the link or scan the QR 📱', 3000);
         } catch (e) {
-          btn.disabled = false; btn.textContent = '☁️ Upload & get shareable link';
-          status.textContent = '❌ Upload failed: ' + e.message + ' — try the manual copy option';
+          btn.disabled = false; btn.innerHTML = ico('cloud-arrow-up') + ' Upload & get shareable link';
+          status.innerHTML = ico('circle-xmark') + ' Upload failed: ' + escapeHtml(e.message) + ' — try the manual copy option';
         }
       };
       document.getElementById('manualCopyBtn').onclick = () => copyTextToClipboard(hash);
     }
   } catch (e) {
-    status.textContent = '❌ Couldn\'t pack the project: ' + e.message;
+    status.innerHTML = ico('circle-xmark') + ' Couldn\'t pack the project: ' + escapeHtml(e.message);
   }
 }
 
@@ -1283,7 +1297,7 @@ function showQr(text) {
     return;
   }
 
-  qrBox.innerHTML = `<div id="qrcode-canvas"></div><small>Scan with phone camera → opens and imports automatically</small><button id="downloadQrBtn" class="success" style="margin-top:8px;width:100%;font-size:12px;padding:6px;">📥 Save QR as Image</button>`;
+  qrBox.innerHTML = `<div id="qrcode-canvas"></div><small>Scan with phone camera → opens and imports automatically</small><button id="downloadQrBtn" class="success" style="margin-top:8px;width:100%;font-size:12px;padding:6px;">${ico('download')} Save QR as Image</button>`;
   qrBox.style.display = 'flex';
 
   new QRCode(document.getElementById("qrcode-canvas"), {
@@ -1330,7 +1344,7 @@ async function tryLoadFromShareHash() {
     } catch (e) {
       console.error('[WAnis] Share decode failed:', e);
       const modal = document.getElementById('modal');
-      document.getElementById('modalTitle').textContent = '❌ Share link failed';
+      document.getElementById('modalTitle').innerHTML = ico('circle-xmark') + ' Share link failed';
       document.getElementById('modalText').textContent = 'This share link could not be loaded. The details below will help debug:';
       document.getElementById('modalPreview').innerHTML =
         '<div class="import-error show" style="margin:0;">' +
@@ -1485,13 +1499,13 @@ async function importFromEncoded(encoded, opts) {
 
 function showManualImportPrompt(pasteUrl, cause) {
   const modal = document.getElementById('modal');
-  document.getElementById('modalTitle').textContent = '📥 Manual Import';
+  document.getElementById('modalTitle').innerHTML = ico('file-import') + ' Manual Import';
   document.getElementById('modalText').textContent = 'Auto-fetch was blocked (CORS). Open the link below in a new tab, copy everything, then paste it here:';
 
   const safe = safeHref(pasteUrl);
   const linkHtml = safe
     ? '<a href="' + safe.replace(/"/g, '&quot;') + '" target="_blank" rel="noopener noreferrer" style="display:block; word-break:break-all; color:#58a6ff; margin:12px 0; font-size:13px;">' + safe.replace(/</g, '&lt;') + '</a>'
-    : '<div style="color:#f85149; font-size:13px; margin:12px 0;">⚠️ Invalid URL (only http/https allowed)</div>';
+    : '<div style="color:#f85149; font-size:13px; margin:12px 0;"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i> Invalid URL (only http/https allowed)</div>';
 
   const causeHtml = cause
     ? '<div style="font-size:11px;color:#ff7b72;margin-bottom:8px;padding:6px 10px;background:rgba(218,54,51,0.1);border-radius:4px;">Auto-fetch failed: ' + escapeHtml(cause.message || String(cause)) + '</div>'
@@ -1503,7 +1517,7 @@ function showManualImportPrompt(pasteUrl, cause) {
   document.getElementById('modalFallbackHint').style.display = 'none';
   document.getElementById('progressBar').style.display = 'none';
   document.getElementById('modalButtons').style.display = 'flex';
-  document.getElementById('modalButtons').innerHTML = '<button id="manualImportBtn" class="success">📥 Import</button>';
+  document.getElementById('modalButtons').innerHTML = '<button id="manualImportBtn" class="success">' + ico('file-import') + ' Import</button>';
   document.getElementById('manualImportBtn').onclick = async () => {
     const text = document.getElementById('manualImportText').value.trim();
     if (!text) { toast('Paste the data first!', 2000); return; }
@@ -1636,7 +1650,7 @@ function updateProjectBadge() {
   if (!activeProjectId || !projects[activeProjectId]) { projectBadge.classList.add('hidden'); return; }
   const p = projects[activeProjectId];
   projectBadge.classList.remove('hidden');
-  projectBadge.textContent = (Storage.isAvailable() ? '' : '⚠️ ') + p.name;
+  projectBadge.innerHTML = (Storage.isAvailable() ? '' : ico('triangle-exclamation') + ' ') + escapeHtml(p.name);
 }
 
 function renderProjectList() {
@@ -1644,7 +1658,7 @@ function renderProjectList() {
   const warning = document.getElementById('projectsStorageWarning');
   warning.style.display = Storage.isAvailable() ? 'none' : 'block';
   if (projectOrder.length === 0) {
-    list.innerHTML = '<div class="project-empty">No projects yet.<br>Click "New Project" to start! 🎨</div>';
+    list.innerHTML = '<div class="project-empty">No projects yet.<br>Click "New Project" to start! <i class="fa-solid fa-palette" aria-hidden="true"></i></div>';
     return;
   }
   list.innerHTML = '';
@@ -1668,7 +1682,7 @@ function renderProjectList() {
     item.appendChild(info);
     const renameBtn = document.createElement('button');
     renameBtn.className = 'rename-proj';
-    renameBtn.textContent = '✏️';
+    renameBtn.innerHTML = ico('pen');
     renameBtn.addEventListener('pointerdown', e => { e.stopPropagation(); e.preventDefault(); });
     renameBtn.addEventListener('click', e => { e.stopPropagation(); e.preventDefault(); showRenameModal(id); });
     item.appendChild(renameBtn);
@@ -1730,7 +1744,7 @@ function showNewProjectModal(required) {
   const error = document.getElementById('newProjectError');
   if (required) {
     title.textContent = 'Welcome to WAnis!';
-    subtitle.textContent = 'Name your first project to get started 🎬';
+    subtitle.textContent = 'Name your first project to get started';
     cancelBtn.style.display = 'none';
   } else {
     title.textContent = 'New Project';
@@ -1996,7 +2010,7 @@ function showExportResult(blob, filename, ext, mediaType) {
   const buttons = document.getElementById('modalButtons');
   const text = document.getElementById('modalText');
   const sizeStr = blob.size > 1024*1024 ? (blob.size/1024/1024).toFixed(2)+' MB' : Math.round(blob.size/1024)+' KB';
-  text.textContent = ext.toUpperCase() + ' ready — ' + sizeStr + ' 🎉';
+  text.textContent = ext.toUpperCase() + ' ready — ' + sizeStr + '';
   document.getElementById('progressBar').style.display = 'none';
   const url = trackUrl(URL.createObjectURL(blob));
   if (mediaType === 'image') {
@@ -2010,17 +2024,17 @@ function showExportResult(blob, filename, ext, mediaType) {
     ? "If the download doesn't work: tap and hold the preview, then choose Save image/video."
     : "If the download doesn't start: right-click the preview and choose Save image/video as…";
   buttons.style.display = 'flex';
-  buttons.innerHTML = '<button id="modalDownloadBtn" class="success">📥 Download</button><button id="modalOpenBtn">🔗 Open in new tab</button>';
+  buttons.innerHTML = '<button id="modalDownloadBtn" class="success">' + ico('download') + ' Download</button><button id="modalOpenBtn">' + ico('up-right-from-square') + ' Open in new tab</button>';
   document.getElementById('modalDownloadBtn').onclick = async () => {
     const result = await saveBlob(blob, filename);
     const msgs = {
-      shared: '✅ Shared!', cancelled: '⏸ Cancelled',
-      download: '📥 Download started!',
-      'download-dataurl': '📥 Download started (data URL method)!',
-      opened: '🔗 Opened in new tab — save from there!',
-      failed: "⚠️ Auto-save didn't work — use the hint above."
+      shared: ico('circle-check') + ' Shared!', cancelled: ico('pause') + ' Cancelled',
+      download: ico('download') + ' Download started!',
+      'download-dataurl': ico('download') + ' Download started (data URL method)!',
+      opened: ico('up-right-from-square') + ' Opened in new tab — save from there!',
+      failed: ico('triangle-exclamation') + " Auto-save didn't work — use the hint above."
     };
-    text.textContent = msgs[result] || msgs.failed;
+    text.innerHTML = msgs[result] || msgs.failed;
   };
   document.getElementById('modalOpenBtn').onclick = () => {
     const w = window.open(url, '_blank');
@@ -2632,7 +2646,7 @@ function pasteFrame() {
 function updateTrashButton() {
   const btn = document.getElementById('restoreFrameBtn');
   btn.disabled = trash.length === 0;
-  btn.textContent = trash.length > 0 ? '♻' + trash.length : '♻';
+  btn.innerHTML = ico('trash-can-arrow-up') + (trash.length > 0 ? ' <span class="cnt">' + trash.length + '</span>' : '');
 }
 function selectFrame(index) {
   if (index < 0 || index >= frames.length) return;
@@ -3261,7 +3275,7 @@ function showImportError(step, err, extra) {
   if (!el) return;
   const name = err && err.name ? err.name : 'Error';
   const msg = err && err.message ? err.message : String(err || 'Unknown error');
-  let html = '<strong>⚠️ Import failed</strong>';
+  let html = '<strong>' + ico('triangle-exclamation') + ' Import failed</strong>';
   html += '<span class="err-step">' + escapeHtml(step || 'unknown') + '</span>';
   html += '<div>' + escapeHtml(msg) + '</div>';
   if (name !== 'Error' && name !== 'TypeError') {
@@ -3343,7 +3357,7 @@ function handleImportFile(file) {
   clearImportError();
   importState.file = file;
   const fnEl = document.getElementById('importFileName');
-  fnEl.textContent = '📎 ' + file.name + ' (' + Math.round(file.size / 1024) + ' KB)';
+  fnEl.innerHTML = ico('paperclip') + ' ' + escapeHtml(file.name) + ' (' + Math.round(file.size / 1024) + ' KB)';
   fnEl.style.display = 'block';
   const reader = new FileReader();
   reader.onload = () => {
@@ -3417,7 +3431,7 @@ document.getElementById('importSubmitBtn').onclick = async () => {
     });
     if (stepDivs.decode) ImportTracker.updateStep(stepDivs.decode, 'ok', 'Decoded + sanitized');
 
-    ImportTracker.set(100, 'Import complete ✅');
+    ImportTracker.set(100, 'Import complete');
     setTimeout(() => { closeImportModal(); }, 500);
   } catch (e) {
     console.error('[WAnis] Import failed:', e);
