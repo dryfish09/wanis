@@ -618,7 +618,7 @@
 
 <div class="header">
   <div class="logo-group">
-    <div class="logo"><i class="fa-solid fa-clapperboard" style="color:var(--accent)" aria-hidden="true"></i> <span>WAnis</span><small>Web Animate Studio</small><span class="ver">r4</span></div>
+    <div class="logo"><i class="fa-solid fa-clapperboard" style="color:var(--accent)" aria-hidden="true"></i> <span>WAnis</span><small>Web Animate Studio</small><span class="ver">r5</span></div>
     <div class="project-badge hidden" id="projectBadge">Untitled</div>
   </div>
   <div class="controls">
@@ -1052,6 +1052,14 @@ function expandCommand(arr) {
   }
 }
 
+// Pipe bytes through a (De)CompressionStream. Errors surface as a rejected promise instead of an unhandled rejection.
+async function streamBytes(stream, bytes) {
+  const writer = stream.writable.getWriter();
+  writer.write(bytes).catch(() => {});
+  writer.close().catch(() => {});
+  return new Uint8Array(await new Response(stream.readable).arrayBuffer());
+}
+
 async function encodeProject(payload) {
   const compacted = {
     v: 2,
@@ -1068,12 +1076,7 @@ async function encodeProject(payload) {
   const data = new TextEncoder().encode(json);
   let outBytes, prefix;
   if (typeof CompressionStream !== 'undefined') {
-    const cs = new CompressionStream('gzip');
-    const writer = cs.writable.getWriter();
-    writer.write(data);
-    writer.close();
-    const compressed = await new Response(cs.readable).arrayBuffer();
-    outBytes = new Uint8Array(compressed);
+    outBytes = await streamBytes(new CompressionStream('gzip'), data);
     prefix = 'gz.';
   } else {
     outBytes = data;
@@ -1099,12 +1102,14 @@ async function decodeProject(hash) {
   let outBytes;
   if (prefix === 'gz') {
     if (typeof DecompressionStream === 'undefined') throw new Error('Decompression not supported');
-    const ds = new DecompressionStream('gzip');
-    const writer = ds.writable.getWriter();
-    writer.write(bytes);
-    writer.close();
-    const decompressed = await new Response(ds.readable).arrayBuffer();
-    outBytes = new Uint8Array(decompressed);
+    try {
+      outBytes = await streamBytes(new DecompressionStream('gzip'), bytes);
+    } catch (_) {
+      // Chrome reports a cut-off gzip stream as a confusing "TypeError: Failed to fetch"
+      const err = new Error('The share data is incomplete or corrupted. The link was most likely cut off when it was copied or sent (only ' + hash.length + ' characters arrived).');
+      err.name = 'TruncatedDataError';
+      throw err;
+    }
   } else {
     outBytes = bytes;
   }
@@ -1231,7 +1236,7 @@ async function shareCurrentProject() {
 
     const baseUrl = new URL(location.pathname, location.origin).href;
     const directUrl = baseUrl + '#share=' + hash;
-    const urlFits = directUrl.length < 8000;
+    const urlFits = directUrl.length < 2000; // long links often get cut off by chat apps
     const kb = (hash.length / 1024).toFixed(1);
     addWanisDownloadButton(hash);
 
@@ -1258,7 +1263,7 @@ async function shareCurrentProject() {
         }
       };
     } else {
-      status.innerHTML = `${ico('triangle-exclamation')} Project is ${kb} KB — too big for a plain link. Upload it so anyone can open it (no download needed):`;
+      status.innerHTML = `${ico('triangle-exclamation')} Project is ${kb} KB — too big for a plain link. Upload it to get a link, or send the .wanis file below instead:`;
       actionsEl.innerHTML = '<button id="uploadPasteBtn" class="success">' + ico('cloud-arrow-up') + ' Upload & get shareable link</button><button id="manualCopyBtn">' + ico('clipboard') + ' Copy raw data manually</button>';
 
       document.getElementById('uploadPasteBtn').onclick = async () => {
@@ -1416,7 +1421,7 @@ async function importFromEncoded(encoded, opts) {
   try {
     proj = await decodeProject(trimmed);
   } catch (e) {
-    let hint = '';
+    let hint = e.name === 'TruncatedDataError' ? "Tip: ask the sender to use Share → Download .wanis file, then import that file here (Import → File). Files can't get cut off like links." : '';
     if (e.name === 'InvalidCharacterError' || /atob/i.test(e.message)) {
       hint = 'The encoded string contains invalid base64 characters. It may have been cut off when copying.';
     } else if (e.name === 'TypeError' && /decompress|DecompressionStream/i.test(e.message)) {
