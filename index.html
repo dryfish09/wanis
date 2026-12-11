@@ -2,7 +2,9 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="theme-color" content="#161b22">
+<meta name="color-scheme" content="dark">
 <title>WAnis - Web Animate Studio</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -80,7 +82,7 @@
     button:hover:not(:disabled) { background: var(--bg-btn-hover); border-color: #8b949e; }
   }
   button:active:not(:disabled) { background: #282e33; }
-  button.active, button.active:hover:not(:disabled), button.active:active:not(:disabled) { background: var(--accent-hover); border-color: var(--accent-hover); color: #fff; }
+  button.active, button.active:hover:not(:disabled), button.active:active:not(:disabled), button.active:focus { background: var(--accent-hover) !important; border-color: var(--accent-hover) !important; color: #fff !important; }
   button.success { background: var(--success); border-color: rgba(240,246,252,0.1); color: #fff; }
   button.success:hover:not(:disabled) { background: #2ea043; }
   button.danger { background: var(--danger); border-color: rgba(240,246,252,0.1); color: #fff; }
@@ -523,13 +525,87 @@
   .import-progress .steps-log .fail::before { content: '✗ '; color: #f85149; }
   .import-progress .steps-log .run::before { content: '⋯ '; color: var(--accent); }
   #manualImportText { font-family: var(--font) !important; }
+
+  /* ===== Mobile / touch ===== */
+  html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+  html, body { overscroll-behavior: none; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+  .header, .toolbar, .timeline, .canvas-area { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  .logo .ver { font-size: 9px; color: var(--text-secondary); opacity: .6; font-weight: normal; }
+  .logo-group { flex-shrink: 0; }
+  .controls { min-width: 0; }
+  .hint-touch { display: none; }
+  .header { padding-left: max(20px, env(safe-area-inset-left)); padding-right: max(20px, env(safe-area-inset-right)); }
+  .timeline { padding-bottom: calc(10px + env(safe-area-inset-bottom)); }
+
+  @media (pointer: coarse) {
+    .hint-desktop { display: none; }
+    .hint-touch { display: inline; }
+    button { min-height: 36px; }
+    .frame-actions button { min-height: 40px; min-width: 40px; }
+    .modal-content button, .import-tab { min-height: 40px; }
+    input[type=number], input[type=text], input[type=url], textarea { font-size: 16px; }
+    .frame .hold { padding: 3px 7px; font-size: 11px; }
+    .frame .del { width: 26px; height: 26px; }
+    .size-slider { touch-action: none; }
+  }
+
+  @media (max-width: 760px) {
+    .header { flex-direction: column; align-items: stretch; flex-wrap: nowrap; gap: 4px; padding: 6px 8px; padding-left: max(8px, env(safe-area-inset-left)); padding-right: max(8px, env(safe-area-inset-right)); }
+    .logo { font-size: 17px; }
+    .logo small { display: none; }
+    .project-badge { max-width: 55vw; }
+    .controls { flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; padding-bottom: 2px; }
+    .controls::-webkit-scrollbar { display: none; }
+    .controls button { flex-shrink: 0; }
+    .canvas-area { padding: 8px; min-height: 0; }
+    .canvas-overlay-btns { top: 6px; right: 6px; }
+    .status { bottom: 6px; left: 6px; font-size: 10px; padding: 3px 10px; max-width: calc(100% - 12px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .status-flash { bottom: 34px; left: 6px; }
+    .timeline { flex-wrap: wrap; gap: 6px; padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); }
+    .fps-control { flex-direction: row; gap: 6px; padding: 0 8px 0 0; }
+    .frame-actions { flex: 1; border-right: none; padding: 0; justify-content: flex-start; }
+    .frames-strip-wrap { order: 3; flex: 1 1 calc(100% - 60px); }
+    .add-frame { order: 4; min-width: 48px; width: 48px; height: 64px; }
+    .frame { min-width: 64px; height: 64px; }
+    .modal-content { padding: 18px 14px; max-height: 90vh; max-height: 90dvh; }
+    .toast { bottom: 80px; }
+  }
+
+  /* Phone in portrait: tools move to a scrollable bar under the canvas */
+  @media (max-width: 760px) and (orientation: portrait) {
+    .main { flex-direction: column-reverse; }
+    .toolbar { width: 100%; flex: 0 0 auto; flex-direction: row; overflow-x: auto; overflow-y: hidden; padding: 6px 8px; gap: 8px; border-right: none; border-top: 1px solid var(--border); }
+    .toolbar::-webkit-scrollbar { height: 0; }
+    .tool-btn { width: 52px; min-height: 50px; }
+    .color-picker { width: 44px; height: 40px; }
+    .recent-colors { grid-template-columns: repeat(4, 16px); min-height: 0; }
+    .recent-color { width: 16px; height: 16px; }
+    .size-slider { writing-mode: horizontal-tb; direction: ltr; width: 130px; height: 36px; }
+  }
+
+  /* Phone in landscape: very little height, keep everything compact */
+  @media (max-height: 520px) and (orientation: landscape) {
+    .header { flex-direction: row; align-items: center; flex-wrap: nowrap; padding: 4px 8px; gap: 8px; }
+    .logo small { display: none; }
+    .controls { flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+    .controls::-webkit-scrollbar { display: none; }
+    .controls button { flex-shrink: 0; }
+    .toolbar { width: 70px; padding: 4px; gap: 4px; }
+    .canvas-area { padding: 6px; min-height: 0; }
+    .timeline { flex-wrap: nowrap; padding: 4px 8px calc(4px + env(safe-area-inset-bottom)); gap: 6px; }
+    .fps-control { flex-direction: column; }
+    .frame-actions { flex: 0 0 auto; }
+    .frames-strip-wrap { order: 0; flex: 1 1 0; }
+    .add-frame { order: 0; min-width: 52px; width: 52px; height: 52px; }
+    .frame { min-width: 52px; height: 52px; }
+  }
 </style>
 </head>
 <body>
 
 <div class="header">
   <div class="logo-group">
-    <div class="logo">🎬 <span>WAnis</span><small>Web Animate Studio</small></div>
+    <div class="logo">🎬 <span>WAnis</span><small>Web Animate Studio</small><span class="ver">r3</span></div>
     <div class="project-badge hidden" id="projectBadge">Untitled</div>
   </div>
   <div class="controls">
@@ -738,7 +814,7 @@
 
 <div class="playback-overlay" id="playbackOverlay">
   <canvas id="playbackCanvas" width="800" height="500"></canvas>
-  <div class="playback-hint">Press ESC or click anywhere to close</div>
+  <div class="playback-hint"><span class="hint-desktop">Press ESC or click anywhere to close</span><span class="hint-touch">Tap anywhere to close</span></div>
 </div>
 
 <div class="toast" id="toastEl"></div>
@@ -2108,9 +2184,11 @@ function drawGrid() {
 }
 
 function layoutCanvas() {
-  const pad = 40;
-  const availW = canvasArea.clientWidth - pad;
-  const availH = canvasArea.clientHeight - pad;
+  const cs = getComputedStyle(canvasArea);
+  const padX = (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0);
+  const padY = (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0);
+  const availW = Math.max(60, canvasArea.clientWidth - padX);
+  const availH = Math.max(60, canvasArea.clientHeight - padY);
   const aspect = CANVAS_W / CANVAS_H;
   let w = Math.min(availW, CANVAS_W);
   let h = w / aspect;
@@ -2129,6 +2207,8 @@ function updateFrameScrollIndicators() {
 }
 framesContainer.addEventListener('scroll', updateFrameScrollIndicators);
 window.addEventListener('resize', () => { updateFrameScrollIndicators(); layoutCanvas(); });
+window.addEventListener('orientationchange', () => setTimeout(layoutCanvas, 200));
+if (window.ResizeObserver) new ResizeObserver(() => layoutCanvas()).observe(canvasArea);
 framesContainer.addEventListener('wheel', (e) => {
   if (Math.abs(e.deltaY) < 1) return;
   e.preventDefault();
@@ -2239,7 +2319,7 @@ function startTextInput(pos) {
   input.type = 'text';
   input.placeholder = 'Type text...';
   input.style.fontFamily = `"${selectedFont}", ${CANVAS_FONT_FALLBACK}`;
-  input.style.fontSize = Math.min(fontSize, 24) + 'px';
+  input.style.fontSize = Math.max(16, Math.min(fontSize, 24)) + 'px';
 
   const btnRow = document.createElement('div');
   btnRow.style.cssText = 'display:flex; gap:6px; justify-content:flex-end; margin-top:4px;';
@@ -2255,7 +2335,17 @@ function startTextInput(pos) {
   wrapper.appendChild(input);
   wrapper.appendChild(btnRow);
   document.body.appendChild(wrapper);
+  // keep the text popup on screen (also after the on-screen keyboard opens)
+  const clampToolbar = () => {
+    const r = wrapper.getBoundingClientRect();
+    const vw = window.innerWidth;
+    const vh = window.visualViewport ? window.visualViewport.height : window.innerHeight;
+    wrapper.style.left = Math.max(8, Math.min(r.left, vw - r.width - 8)) + 'px';
+    wrapper.style.top = Math.max(8, Math.min(r.top, vh - r.height - 8)) + 'px';
+  };
+  clampToolbar();
   setTimeout(() => input.focus(), 50);
+  setTimeout(() => { if (wrapper.isConnected) clampToolbar(); }, 400);
 
   let committed = false;
   const commit = () => {
@@ -2555,7 +2645,10 @@ function selectFrame(index) {
 }
 function cycleHold(index, delta) {
   const f = frames[index];
-  f.holdDuration = Math.max(1, Math.min(MAX_HOLD, f.holdDuration + delta));
+  // tap cycles up and wraps to 1 after the max (touch screens have no right-click to go down)
+  let n = f.holdDuration + delta;
+  if (n > MAX_HOLD) n = 1;
+  f.holdDuration = Math.max(1, n);
   updateHoldBadge(index); updateStatus(); markDirty();
 }
 function updateHoldBadge(index) {
@@ -2954,15 +3047,23 @@ document.addEventListener('mouseout', (e) => {
 document.addEventListener('click', () => tooltipEl.classList.remove('show'), true);
 document.addEventListener('scroll', () => tooltipEl.classList.remove('show'), true);
 
+// Track one active pointer so a second finger (or palm) can't corrupt the stroke.
+let activePointerId = null;
 canvas.addEventListener('pointerdown', (e) => {
   if (e.button !== 0) return;
+  if (isDrawing || activePointerId !== null) return;
+  activePointerId = e.pointerId;
   try { canvas.setPointerCapture(e.pointerId); } catch (_) {}
   startDraw(e);
+  if (!isDrawing) activePointerId = null;
 });
-canvas.addEventListener('pointermove', draw);
-canvas.addEventListener('pointerup', endDraw);
-canvas.addEventListener('pointercancel', endDraw);
-canvas.addEventListener('lostpointercapture', () => { if (isDrawing) endDraw(); });
+canvas.addEventListener('pointermove', (e) => { if (e.pointerId === activePointerId) draw(e); });
+const endPointer = (e) => { if (e.pointerId !== activePointerId) return; activePointerId = null; endDraw(); };
+canvas.addEventListener('pointerup', endPointer);
+canvas.addEventListener('pointercancel', endPointer);
+canvas.addEventListener('lostpointercapture', (e) => {
+  if (e.pointerId === activePointerId) { activePointerId = null; if (isDrawing) endDraw(); }
+});
 canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 canvas.addEventListener('wheel', (e) => {
   e.preventDefault();
