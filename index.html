@@ -2,13 +2,22 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>WAnis - Web Animate Studio</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Bangers&family=Bubblegum+Sans&family=Chewy&family=Fredoka+One&family=Luckiest+Guy&family=Permanent+Marker&family=Shantell+Sans:wght@400;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Comic+Neue:wght@400;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Bangers&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Bubblegum+Sans&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Chewy&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka+One&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Luckiest+Guy&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Permanent+Marker&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Shantell+Sans:wght@400;700&display=swap" rel="stylesheet">
 <style>
   :root {
+    --font: "Comic Sans MS", "Comic Sans", "Comic Neue", "Chalkboard SE", cursive, sans-serif;
     --bg-main: #0d1117;
     --bg-panel: #161b22;
     --bg-btn: #21262d;
@@ -22,11 +31,11 @@
     --success: #238636;
   }
   * { margin: 0; padding: 0; box-sizing: border-box; }
+  body, button, input, textarea, select, code { font-family: var(--font); }
   body {
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
     color: var(--text-primary);
     background: var(--bg-main);
-    height: 100vh; overflow: hidden;
+    height: 100vh; height: 100dvh; overflow: hidden;
     display: flex; flex-direction: column;
   }
 
@@ -444,7 +453,7 @@
     width: 100%; height: 140px; padding: 10px 12px;
     background: var(--bg-main); color: var(--text-primary);
     border: 1px solid var(--border); border-radius: 6px;
-    font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 11px;
+    font-family: var(--font); font-size: 11px;
     line-height: 1.5; resize: vertical; outline: none;
   }
   .import-textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(88, 166, 255, 0.25); }
@@ -478,7 +487,7 @@
   .import-error code {
     display: block; margin-top: 6px; padding: 6px 8px;
     background: rgba(0,0,0,0.3); border-radius: 4px;
-    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    font-family: var(--font);
     font-size: 10px; color: #ffa198; word-break: break-all;
   }
   .import-hint { font-size: 11px; color: var(--text-secondary); line-height: 1.5; margin-top: 8px; }
@@ -505,12 +514,13 @@
   .import-progress .steps-log {
     margin-top: 10px; font-size: 11px; color: var(--text-secondary);
     max-height: 100px; overflow-y: auto;
-    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    font-family: var(--font);
   }
   .import-progress .steps-log div { padding: 2px 0; }
   .import-progress .steps-log .ok::before { content: '✓ '; color: #3fb950; }
   .import-progress .steps-log .fail::before { content: '✗ '; color: #f85149; }
   .import-progress .steps-log .run::before { content: '⋯ '; color: var(--accent); }
+  #manualImportText { font-family: var(--font) !important; }
 </style>
 </head>
 <body>
@@ -746,6 +756,8 @@ const MIN_CANVAS = 100;
 const MAX_CANVAS = 3000;
 const UPLOAD_TIMEOUT_MS = 15000;
 const HAS_HOVER = window.matchMedia('(hover: hover)').matches;
+const DEFAULT_FONT = 'Comic Sans MS';
+const CANVAS_FONT_FALLBACK = '"Comic Neue", cursive';
 
 const Storage = (() => {
   const DB_NAME = 'wanis_db';
@@ -925,7 +937,7 @@ function compactCommand(cmd) {
     case 'fill':
       return ['f', cmd.color, Math.round(cmd.x), Math.round(cmd.y)];
     case 'text':
-      return ['t', cmd.color, Math.round(cmd.size), Math.round(cmd.x), Math.round(cmd.y), cmd.text, cmd.font || 'Bangers'];
+      return ['t', cmd.color, Math.round(cmd.size), Math.round(cmd.x), Math.round(cmd.y), cmd.text, cmd.font || DEFAULT_FONT];
     default: return null;
   }
 }
@@ -943,7 +955,7 @@ function expandCommand(arr) {
     case 'r': return { type: 'rect', color: arr[1], size: arr[2], x1: arr[3], y1: arr[4], x2: arr[5], y2: arr[6] };
     case 'o': return { type: 'circle', color: arr[1], size: arr[2], x1: arr[3], y1: arr[4], x2: arr[5], y2: arr[6] };
     case 'f': return { type: 'fill', color: arr[1], x: arr[2], y: arr[3] };
-    case 't': return { type: 'text', color: arr[1], size: arr[2], x: arr[3], y: arr[4], text: arr[5], font: arr[6] || 'Bangers' };
+    case 't': return { type: 'text', color: arr[1], size: arr[2], x: arr[3], y: arr[4], text: arr[5], font: arr[6] || DEFAULT_FONT };
     default: return null;
   }
 }
@@ -1049,6 +1061,8 @@ async function uploadToPaste(payload) {
 }
 
 async function fetchFromPaste(url) {
+  // dpaste returns an HTML page unless we ask for the raw ".txt" version
+  if (/^https?:\/\/dpaste\.com\/[A-Za-z0-9]+\/?$/.test(url)) url = url.replace(/\/$/, '') + '.txt';
   try {
     const res = await fetch(url);
     if (!res.ok) throw new Error('HTTP ' + res.status);
@@ -1085,6 +1099,16 @@ async function copyTextToClipboard(text) {
   }
 }
 
+function addWanisDownloadButton(hash) {
+  const old = document.getElementById('wanisDlBtn');
+  if (old) old.remove();
+  const b = document.createElement('button');
+  b.id = 'wanisDlBtn';
+  b.textContent = '💾 Download .wanis file';
+  b.onclick = () => saveBlob(new Blob([hash], { type: 'text/plain' }), projectSlug() + '.wanis');
+  document.getElementById('closeShareBtn').before(b);
+}
+
 async function shareCurrentProject() {
   if (!activeProjectId) { toast('Open a project first! 📂', 2500); return; }
   saveCurrentProject();
@@ -1101,6 +1125,8 @@ async function shareCurrentProject() {
   qrBox.style.display = 'none';
   qrBox.innerHTML = '';
   actionsEl.innerHTML = '';
+  const oldDl = document.getElementById('wanisDlBtn');
+  if (oldDl) oldDl.remove();
   modal.classList.add('show');
 
   try {
@@ -1115,6 +1141,7 @@ async function shareCurrentProject() {
     const directUrl = baseUrl + '#share=' + hash;
     const urlFits = directUrl.length < 8000;
     const kb = (hash.length / 1024).toFixed(1);
+    addWanisDownloadButton(hash);
 
     if (urlFits) {
       urlInput.style.display = 'block';
@@ -1154,7 +1181,7 @@ async function shareCurrentProject() {
           actionsEl.innerHTML = `
             <button id="copyShareUrlBtn" class="success">📋 Copy link</button>
             <button id="qrShareBtn">📱 Show QR code</button>
-            <p style="font-size:11px;color:#888;margin:8px 0;text-align:center;">Backup: <a href="${url}" target="_blank" style="color:#58a6ff;">${url}</a></p>
+            <p style="font-size:11px;color:#888;margin:8px 0;text-align:center;">Backup: <a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer" style="color:#58a6ff;">${escapeHtml(url)}</a></p>
           `;
           document.getElementById('copyShareUrlBtn').onclick = () => copyTextToClipboard(importUrl);
           document.getElementById('qrShareBtn').onclick = () => showQr(importUrl);
@@ -1253,6 +1280,31 @@ function safeHref(url) {
   return null;
 }
 
+const CMD_TYPES = ['pen', 'eraser', 'line', 'rect', 'circle', 'fill', 'text'];
+const FONTS_OK = ['Comic Sans MS', 'Bangers', 'Chewy', 'Luckiest Guy', 'Permanent Marker', 'Fredoka One', 'Bubblegum Sans', 'Shantell Sans'];
+function sanitizeCommand(c) {
+  if (!c || typeof c !== 'object' || !CMD_TYPES.includes(c.type)) return null;
+  const n = v => Number.isFinite(+v) ? +v : 0;
+  const o = {
+    type: c.type,
+    color: /^#[0-9a-f]{6}$/i.test(c.color) ? c.color : '#000000',
+    size: Math.max(1, Math.min(300, n(c.size) || 1))
+  };
+  if (c.type === 'pen' || c.type === 'eraser') {
+    if (!Array.isArray(c.points)) return null;
+    o.points = c.points.slice(0, 50000).map(p => ({ x: n(p && p.x), y: n(p && p.y) }));
+  } else if (c.type === 'fill') {
+    o.x = n(c.x); o.y = n(c.y);
+  } else if (c.type === 'text') {
+    o.x = n(c.x); o.y = n(c.y);
+    o.text = String(c.text || '').slice(0, 500);
+    o.font = FONTS_OK.includes(c.font) ? c.font : DEFAULT_FONT;
+  } else {
+    o.x1 = n(c.x1); o.y1 = n(c.y1); o.x2 = n(c.x2); o.y2 = n(c.y2);
+  }
+  return o;
+}
+
 async function importFromEncoded(encoded, opts) {
   opts = opts || {};
   const onProgress = opts.onProgress || (() => {});
@@ -1296,13 +1348,16 @@ async function importFromEncoded(encoded, opts) {
   if (proj.frames.length === 0) {
     throw new Error('Project has 0 frames — nothing to import.');
   }
+  if (proj.frames.length > 500) {
+    throw new Error('Too many frames (max 500).');
+  }
 
   onProgress(55, 'Sanitizing ' + proj.frames.length + ' frames…');
   let skipped = 0;
   const sanitized = proj.frames.map(f => {
     if (!f || typeof f !== 'object') { skipped++; return { commands: [], holdDuration: 1 }; }
     const cmds = Array.isArray(f.commands)
-      ? f.commands.filter(c => c && typeof c === 'object' && typeof c.type === 'string')
+      ? f.commands.map(sanitizeCommand).filter(Boolean)
       : [];
     return {
       commands: cmds,
@@ -1358,7 +1413,7 @@ function showManualImportPrompt(pasteUrl, cause) {
   const safe = safeHref(pasteUrl);
   const linkHtml = safe
     ? '<a href="' + safe.replace(/"/g, '&quot;') + '" target="_blank" rel="noopener noreferrer" style="display:block; word-break:break-all; color:#58a6ff; margin:12px 0; font-size:13px;">' + safe.replace(/</g, '&lt;') + '</a>'
-    : '<div style="color:#f85149; font-size:13px; margin:12px 0;">⚠️ URL không hợp lệ (chỉ chấp nhận http/https)</div>';
+    : '<div style="color:#f85149; font-size:13px; margin:12px 0;">⚠️ Invalid URL (only http/https allowed)</div>';
 
   const causeHtml = cause
     ? '<div style="font-size:11px;color:#ff7b72;margin-bottom:8px;padding:6px 10px;background:rgba(218,54,51,0.1);border-radius:4px;">Auto-fetch failed: ' + escapeHtml(cause.message || String(cause)) + '</div>'
@@ -1366,7 +1421,7 @@ function showManualImportPrompt(pasteUrl, cause) {
 
   document.getElementById('modalPreview').innerHTML =
     causeHtml + linkHtml +
-    '<textarea id="manualImportText" style="width:100%; height:150px; background:#0d1117; color:#c9d1d9; border:1px solid #30363d; border-radius:8px; padding:10px; font-family:monospace; font-size:11px; margin-top:8px;" placeholder="Paste the encoded data here..."></textarea>';
+    '<textarea id="manualImportText" style="width:100%; height:150px; background:#0d1117; color:#c9d1d9; border:1px solid #30363d; border-radius:8px; padding:10px; font-size:11px; margin-top:8px;" placeholder="Paste the encoded data here..."></textarea>';
   document.getElementById('modalFallbackHint').style.display = 'none';
   document.getElementById('progressBar').style.display = 'none';
   document.getElementById('modalButtons').style.display = 'flex';
@@ -1768,6 +1823,7 @@ let isDrawing = false;
 let liveStroke = null;
 let shapePreview = null;
 let smoothBuffer = [];
+let lastRawPos = null;
 let draggingText = null;
 let cancelTextDrag = false;
 let isPlaying = false;
@@ -1815,7 +1871,8 @@ function revokeAllUrls() {
 
 async function saveBlob(blob, filename) {
   const file = new File([blob], filename, { type: blob.type });
-  if (navigator.canShare && navigator.canShare({ files: [file] })) {
+  // Only use the native share sheet on touch devices; desktop should just download.
+  if (matchMedia('(pointer: coarse)').matches && navigator.canShare && navigator.canShare({ files: [file] })) {
     try { await navigator.share({ files: [file], title: filename }); return 'shared'; }
     catch (e) { if (e.name === 'AbortError') return 'cancelled'; }
   }
@@ -1905,10 +1962,10 @@ function floodFillCtx(c, x, y, color) {
   if (tColor[0]===fc[0] && tColor[1]===fc[1] && tColor[2]===fc[2] && tColor[3]===fc[3]) return;
   const tol = 32;
   const match = idx => Math.abs(data[idx]-tColor[0])<tol && Math.abs(data[idx+1]-tColor[1])<tol && Math.abs(data[idx+2]-tColor[2])<tol && Math.abs(data[idx+3]-tColor[3])<tol;
-  const stack = [[x, y]];
+  const stack = [x, y];
   const visited = new Uint8Array(w*h);
   while (stack.length) {
-    const pt = stack.pop(); const cx = pt[0], cy = pt[1];
+    const cy = stack.pop(), cx = stack.pop();
     if (cx<0 || cy<0 || cx>=w || cy>=h) continue;
     const pid = cy*w+cx;
     if (visited[pid]) continue;
@@ -1916,7 +1973,7 @@ function floodFillCtx(c, x, y, color) {
     const idx = pid*4;
     if (!match(idx)) continue;
     data[idx]=fc[0]; data[idx+1]=fc[1]; data[idx+2]=fc[2]; data[idx+3]=fc[3];
-    stack.push([cx+1,cy],[cx-1,cy],[cx,cy+1],[cx,cy-1]);
+    stack.push(cx+1,cy, cx-1,cy, cx,cy+1, cx,cy-1);
   }
   c.putImageData(imgData, 0, 0);
 }
@@ -1960,10 +2017,10 @@ function applyCommand(cmd, c) {
     case 'fill':
       floodFillCtx(c, cmd.x, cmd.y, cmd.color);
       break;
-    case 'text':
-      const fontFamily = cmd.font || 'Bangers';
+    case 'text': {
+      const fontFamily = cmd.font || DEFAULT_FONT;
       const actualSize = cmd.size * 1.2;
-      c.font = `normal ${actualSize}px "${fontFamily}", sans-serif`;
+      c.font = `normal ${actualSize}px "${fontFamily}", ${CANVAS_FONT_FALLBACK}`;
       c.textBaseline = 'top';
       c.lineJoin = 'round';
       c.strokeStyle = '#000000';
@@ -1972,15 +2029,16 @@ function applyCommand(cmd, c) {
       c.fillStyle = cmd.color;
       c.fillText(cmd.text, cmd.x, cmd.y);
       break;
+    }
   }
   c.restore();
 }
 
 function getTextBounds(cmd) {
   const c = document.createElement('canvas').getContext('2d');
-  const fontFamily = cmd.font || 'Bangers';
+  const fontFamily = cmd.font || DEFAULT_FONT;
   const actualSize = cmd.size * 1.2;
-  c.font = `normal ${actualSize}px "${fontFamily}", sans-serif`;
+  c.font = `normal ${actualSize}px "${fontFamily}", ${CANVAS_FONT_FALLBACK}`;
   const m = c.measureText(cmd.text);
   return { x: cmd.x, y: cmd.y, w: m.width, h: actualSize * 1.2 };
 }
@@ -1997,7 +2055,14 @@ function findTextAt(commands, pos) {
   return -1;
 }
 
+// Free cached bitmaps of far-away frames when the canvas is big and there are many frames.
+function trimCaches() {
+  if (isPlaying || exportInProgress || CANVAS_W * CANVAS_H * frames.length < 1.2e8) return;
+  frames.forEach((f, i) => { if (Math.abs(i - currentFrame) > 1) { f._raster = null; f._ghost = null; } });
+}
+
 function renderCurrentFrame() {
+  trimCaches();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.clearRect(0, 0, CANVAS_W, CANVAS_H);
   ctx.drawImage(frames[currentFrame].getRaster(), 0, 0);
@@ -2113,6 +2178,7 @@ function startTextInput(pos) {
   wrapper.style.top = (rect.top + pos.y * scaleY) + 'px';
 
   const fontList = [
+    'Comic Sans MS',
     'Bangers',
     'Chewy',
     'Luckiest Guy',
@@ -2121,7 +2187,7 @@ function startTextInput(pos) {
     'Bubblegum Sans',
     'Shantell Sans'
   ];
-  let selectedFont = 'Bangers';
+  let selectedFont = 'Comic Sans MS';
 
   const customSelect = document.createElement('div');
   customSelect.className = 'custom-select';
@@ -2129,7 +2195,7 @@ function startTextInput(pos) {
   const trigger = document.createElement('div');
   trigger.className = 'custom-select-trigger';
   trigger.innerHTML = `<span style="font-family:'${selectedFont}'">${selectedFont}</span> <span style="font-size:10px;">▼</span>`;
-  trigger.style.fontFamily = `"${selectedFont}", sans-serif`;
+  trigger.style.fontFamily = `"${selectedFont}", ${CANVAS_FONT_FALLBACK}`;
 
   const options = document.createElement('div');
   options.className = 'custom-select-options';
@@ -2138,15 +2204,15 @@ function startTextInput(pos) {
     const opt = document.createElement('div');
     opt.className = 'custom-option';
     opt.textContent = font;
-    opt.style.fontFamily = `"${font}", sans-serif`;
+    opt.style.fontFamily = `"${font}", ${CANVAS_FONT_FALLBACK}`;
 
     opt.onclick = (e) => {
       e.stopPropagation();
       selectedFont = font;
       trigger.innerHTML = `<span style="font-family:'${font}'">${font}</span> <span style="font-size:10px;">▼</span>`;
-      trigger.style.fontFamily = `"${font}", sans-serif`;
+      trigger.style.fontFamily = `"${font}", ${CANVAS_FONT_FALLBACK}`;
       options.classList.remove('show');
-      input.style.fontFamily = `"${font}", sans-serif`;
+      input.style.fontFamily = `"${font}", ${CANVAS_FONT_FALLBACK}`;
       input.focus();
     };
     options.appendChild(opt);
@@ -2170,7 +2236,7 @@ function startTextInput(pos) {
   const input = document.createElement('input');
   input.type = 'text';
   input.placeholder = 'Type text...';
-  input.style.fontFamily = `"${selectedFont}", sans-serif`;
+  input.style.fontFamily = `"${selectedFont}", ${CANVAS_FONT_FALLBACK}`;
   input.style.fontSize = Math.min(fontSize, 24) + 'px';
 
   const btnRow = document.createElement('div');
@@ -2269,6 +2335,7 @@ function startDraw(e) {
     const color = currentTool === 'eraser' ? '#ffffff' : currentColor;
     liveStroke = { type: currentTool, color, size: currentSize, points: [pos] };
     smoothBuffer = [pos];
+    lastRawPos = null;
     ctx.fillStyle = color;
     ctx.beginPath();
     ctx.arc(pos.x, pos.y, currentSize/2, 0, Math.PI*2);
@@ -2299,6 +2366,7 @@ function draw(e) {
 
   if (liveStroke) {
     smoothBuffer.push(pos);
+    lastRawPos = pos;
     if (smoothBuffer.length > SMOOTH_WINDOW) smoothBuffer.shift();
     const avg = averagePoint(smoothBuffer);
     const last = liveStroke.points[liveStroke.points.length - 1];
@@ -2351,6 +2419,12 @@ function endDraw() {
   }
 
   if (liveStroke) {
+    // Smoothing lags behind the cursor, so add the true last point to avoid a short stroke.
+    if (lastRawPos) {
+      const lp = liveStroke.points[liveStroke.points.length - 1];
+      if (Math.hypot(lastRawPos.x - lp.x, lastRawPos.y - lp.y) > 0.4) liveStroke.points.push(lastRawPos);
+      lastRawPos = null;
+    }
     pushUndo();
     frames[currentFrame].commands.push(liveStroke);
     frames[currentFrame].invalidate();
@@ -2491,6 +2565,15 @@ function updateHoldBadge(index) {
   badge.textContent = '×' + n;
   badge.classList.toggle('long', n > 1);
 }
+// Draw a thumbnail that keeps the canvas aspect ratio (letterboxed).
+function drawThumb(c, f) {
+  const r = f.getRaster();
+  const s = Math.min(THUMB_SIZE / r.width, THUMB_SIZE / r.height);
+  const w = r.width * s, h = r.height * s;
+  c.fillStyle = '#e6e6e6';
+  c.fillRect(0, 0, THUMB_SIZE, THUMB_SIZE);
+  c.drawImage(r, (THUMB_SIZE - w) / 2, (THUMB_SIZE - h) / 2, w, h);
+}
 function updateFrameThumbnail(index) {
   const frameEl = document.querySelectorAll('.frame')[index];
   if (!frameEl) return;
@@ -2498,7 +2581,7 @@ function updateFrameThumbnail(index) {
   if (!thumb) return;
   const tctx = thumb.getContext('2d');
   tctx.clearRect(0, 0, THUMB_SIZE, THUMB_SIZE);
-  tctx.drawImage(frames[index].getRaster(), 0, 0, THUMB_SIZE, THUMB_SIZE);
+  drawThumb(tctx, frames[index]);
 }
 function rebuildThumbnails() {
   framesContainer.innerHTML = '';
@@ -2527,7 +2610,7 @@ function rebuildThumbnails() {
     div.onclick = () => { if (!isPlaying) selectFrame(i); };
     framesContainer.appendChild(div);
     const tctx = thumb.getContext('2d');
-    tctx.drawImage(frame.getRaster(), 0, 0, THUMB_SIZE, THUMB_SIZE);
+    drawThumb(tctx, frame);
   });
   requestAnimationFrame(() => { updateFrameScrollIndicators(); scrollFrameIntoView(currentFrame); });
 }
@@ -2726,6 +2809,9 @@ async function exportMP4(quick) {
   const BufferTarget = mb.BufferTarget, CanvasSource = mb.CanvasSource, QUALITY_HIGH = mb.QUALITY_HIGH;
   const fps = getFps();
   const recCanvas = makeTempCanvas();
+  // H.264 needs even dimensions
+  recCanvas.width = CANVAS_W + (CANVAS_W % 2);
+  recCanvas.height = CANVAS_H + (CANVAS_H % 2);
   const rctx = recCanvas.getContext('2d');
   async function tryEncode(OutputFormat, codec, ext, mimeType) {
     const output = new Output({ format: new OutputFormat(), target: new BufferTarget() });
@@ -2737,7 +2823,8 @@ async function exportMP4(quick) {
       const frame = frames[i];
       const dur = frame.holdDuration / fps;
       rctx.setTransform(1, 0, 0, 1, 0, 0);
-      rctx.clearRect(0, 0, CANVAS_W, CANVAS_H);
+      rctx.fillStyle = '#ffffff';
+      rctx.fillRect(0, 0, recCanvas.width, recCanvas.height);
       rctx.drawImage(frame.getRaster(), 0, 0);
       await vs.add(t, dur);
       t += dur;
@@ -3267,10 +3354,12 @@ document.addEventListener('keydown', e => {
     if (isPlaying) { e.preventDefault(); stop(); return; }
   }
 
+  // Ignore all other shortcuts while any dialog is open
+  if (document.querySelector('.modal.show')) return;
+
   const lower = e.key.length === 1 ? e.key.toLowerCase() : '';
 
-  if (lower === 'i' && !mod(e) && !e.altKey &&
-      !document.getElementById('importModal').classList.contains('show')) {
+  if (lower === 'i' && !mod(e) && !e.altKey) {
     e.preventDefault();
     openImportModal();
     return;
@@ -3294,10 +3383,8 @@ document.addEventListener('keydown', e => {
     if (e.repeat) return;
     const active = document.activeElement;
     if (active && active.tagName === 'BUTTON') return;
-    if (!document.getElementById('modal').classList.contains('show')) {
-      e.preventDefault();
-      if (isPlaying) stop(); else play();
-    }
+    e.preventDefault();
+    if (isPlaying) stop(); else play();
     return;
   }
 
@@ -3371,7 +3458,23 @@ drawGrid();
 updateStatus();
 updateTrashButton();
 renderRecentColors();
+
+// Pasting a share link into an already-open tab should import it too
+window.addEventListener('hashchange', () => {
+  if (/^#(share|paste)=/.test(location.hash)) tryLoadFromShareHash();
+});
+
 initProjectSystem();
+
+// Canvas text only uses a web font once it is loaded: preload them, then redraw.
+if (document.fonts && document.fonts.load) {
+  const fontsToLoad = ['Comic Neue', 'Bangers', 'Chewy', 'Luckiest Guy', 'Permanent Marker', 'Fredoka One', 'Bubblegum Sans', 'Shantell Sans'];
+  Promise.allSettled(fontsToLoad.map(f => document.fonts.load('20px "' + f + '"'))).then(() => {
+    frames.forEach(f => f.invalidate());
+    rebuildThumbnails();
+    renderCurrentFrame();
+  });
+}
 </script>
 
 </body>
