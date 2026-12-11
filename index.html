@@ -76,9 +76,11 @@
     transition: 0.2s;
     white-space: nowrap;
   }
-  button:hover:not(:disabled) { background: var(--bg-btn-hover); border-color: #8b949e; }
+  @media (hover: hover) {
+    button:hover:not(:disabled) { background: var(--bg-btn-hover); border-color: #8b949e; }
+  }
   button:active:not(:disabled) { background: #282e33; }
-  button.active { background: var(--accent-hover); border-color: var(--accent-hover); color: #fff; }
+  button.active, button.active:hover:not(:disabled), button.active:active:not(:disabled) { background: var(--accent-hover); border-color: var(--accent-hover); color: #fff; }
   button.success { background: var(--success); border-color: rgba(240,246,252,0.1); color: #fff; }
   button.success:hover:not(:disabled) { background: #2ea043; }
   button.danger { background: var(--danger); border-color: rgba(240,246,252,0.1); color: #fff; }
