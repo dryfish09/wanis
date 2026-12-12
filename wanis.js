@@ -1179,9 +1179,9 @@ let redoStack = [[]];
 let currentTool = 'pen';
 let currentColor = '#000000';
 let fillColor = '#ff6b6b';
-let penSize = 3;
+let penSize = 8;
 let eraserSize = 15;
-let currentSize = 3;
+let currentSize = 8;
 let isDrawing = false;
 let liveStroke = null;
 let shapePreview = null;
@@ -1460,6 +1460,7 @@ function renderCurrentFrame(skipSave) {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.clearRect(0, 0, CANVAS_W, CANVAS_H);
   ctx.drawImage(frames[currentFrame].getRaster(), 0, 0);
+  drawPendingPreview();
   updateOnionSkin();
   updateFrameThumbnail(currentFrame);
   updateUndoRedoButtons();
@@ -1659,7 +1660,7 @@ function startTextInput(pos) {
   };
   clampToolbar();
   setTimeout(() => input.focus(), 50);
-  setTimeout(() => { if (wrapper.isConnected) clampToolbar(); }, 400);
+  setTimeout(() => { if (wrapper.isConnected) placePending(); }, 400);
 
   let committed = false;
   const commit = () => {
@@ -1669,7 +1670,8 @@ function startTextInput(pos) {
     const val = input.value.trim();
     wrapper.remove();
     wrapper._commit = null;
-    if (!val) return;
+    pendingText = null;
+    if (!val) { renderCurrentFrame(true); return; }
     pushUndo();
     frames[currentFrame].addCommand({
       type: 'text',
@@ -1684,14 +1686,54 @@ function startTextInput(pos) {
     flashStatus('Text added');
   };
 
+  pendingText = { wrapper, pt: pos, text: () => input.value.trim(), font: () => selectedFont, size: fontSize };
+  input.addEventListener('input', () => renderCurrentFrame(true));
+  placePending();
+  renderCurrentFrame(true);
   wrapper._commit = commit;
 
   doneBtn.onclick = commit;
   input.addEventListener('keydown', ev => {
     ev.stopPropagation();
     if (ev.key === 'Enter') { ev.preventDefault(); commit(); }
-    if (ev.key === 'Escape') { ev.preventDefault(); committed = true; wrapper.remove(); wrapper._commit = null; document.removeEventListener('pointerdown', closeDropdown); }
+    if (ev.key === 'Escape') { ev.preventDefault(); committed = true; wrapper.remove(); wrapper._commit = null; pendingText = null; renderCurrentFrame(true); document.removeEventListener('pointerdown', closeDropdown); }
   });
+}
+
+/* patch: pending text move */
+// The text being typed: { wrapper, pt (the same object as the click position), text(), font(), size }.
+// Dragging it on the canvas moves pt, so Done saves it at the new place.
+let pendingText = null;
+function placePending() {
+  if (!pendingText) return;
+  const rect = canvas.getBoundingClientRect();
+  const sx = rect.width / CANVAS_W, sy = rect.height / CANVAS_H;
+  const w = pendingText.wrapper;
+  const textH = getTextBounds({ text: 'Ag', size: pendingText.size, font: pendingText.font() }).h * sy;
+  const x = rect.left + pendingText.pt.x * sx;
+  const yTop = rect.top + pendingText.pt.y * sy;
+  const vh = window.visualViewport ? window.visualViewport.height : window.innerHeight;
+  // popup sits above the text so the live preview stays visible; below it if there is no room
+  let top = yTop - w.offsetHeight - 10;
+  if (top < 8) top = yTop + textH + 10;
+  top = Math.max(8, Math.min(top, vh - w.offsetHeight - 8));
+  const left = Math.max(8, Math.min(x, window.innerWidth - w.offsetWidth - 8));
+  w.style.left = left + 'px';
+  w.style.top = top + 'px';
+}
+function drawPendingPreview() {
+  if (!pendingText) return;
+  const t = pendingText.text();
+  if (!t) return;
+  applyCommand({ type: 'text', x: pendingText.pt.x, y: pendingText.pt.y, text: t,
+    color: currentColor, size: pendingText.size, font: pendingText.font() }, ctx);
+}
+function pendingHit(pos) {
+  if (!pendingText) return false;
+  const b = getTextBounds({ text: pendingText.text() || 'Aa', size: pendingText.size,
+    font: pendingText.font(), x: pendingText.pt.x, y: pendingText.pt.y });
+  const pad = 6;
+  return pos.x >= b.x - pad && pos.x <= b.x + b.w + pad && pos.y >= b.y - pad && pos.y <= b.y + b.h + pad;
 }
 
 function startDraw(e) {
@@ -1701,6 +1743,12 @@ function startDraw(e) {
   const pos = getPos(e);
 
   if (currentTool === 'text') {
+    if (pendingText && pendingHit(pos)) {
+      pendingText.drag = { ox: pos.x - pendingText.pt.x, oy: pos.y - pendingText.pt.y };
+      isDrawing = true;
+      canvas.style.cursor = 'grabbing';
+      return;
+    }
     const idx = findTextAt(frames[currentFrame].commands, pos);
     if (idx !== -1) {
       const originalCmd = frames[currentFrame].commands[idx];
@@ -1752,6 +1800,13 @@ function startDraw(e) {
 function draw(e) {
   if (!isDrawing || isPlaying) return;
   const pos = getPos(e);
+  if (pendingText && pendingText.drag) {
+    pendingText.pt.x = pos.x - pendingText.drag.ox;
+    pendingText.pt.y = pos.y - pendingText.drag.oy;
+    placePending();
+    renderCurrentFrame(true);
+    return;
+  }
 
   if (draggingText) {
     const newX = pos.x - draggingText.offsetX;
@@ -1794,6 +1849,7 @@ function endDraw() {
   if (!isDrawing) return;
   isDrawing = false;
   canvas.style.cursor = 'crosshair';
+  if (pendingText && pendingText.drag) { pendingText.drag = null; return; }
 
   if (draggingText) {
     if (cancelTextDrag) {
@@ -2561,8 +2617,8 @@ canvas.addEventListener('mousemove', (e) => {
   if (isDrawing || draggingText || isPlaying) return;
   if (currentTool === 'text') {
     const pos = getPos(e);
-    const idx = findTextAt(frames[currentFrame].commands, pos);
-    canvas.style.cursor = idx !== -1 ? 'grab' : 'crosshair';
+    const hit = (pendingText && pendingHit(pos)) || findTextAt(frames[currentFrame].commands, pos) !== -1;
+    canvas.style.cursor = hit ? 'grab' : 'crosshair';
   } else {
     canvas.style.cursor = 'crosshair';
   }
