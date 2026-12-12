@@ -6,8 +6,7 @@
 <meta name="theme-color" content="#161b22">
 <meta name="color-scheme" content="dark">
 <title>WAnis - Web Animate Studio</title>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.7.2/css/all.min.css" crossorigin="anonymous">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@7.3.1/css/all.min.css" crossorigin="anonymous">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Comic+Neue:wght@400;700&display=swap" rel="stylesheet">
@@ -526,6 +525,11 @@
   .import-progress .steps-log .fail::before { content: '✗ '; color: #f85149; }
   .import-progress .steps-log .run::before { content: '⋯ '; color: var(--accent); }
   #manualImportText { font-family: var(--font) !important; }
+  /* onion skin: white multiplies away, so no per-pixel "ghost" processing is needed */
+  #onionCanvas { mix-blend-mode: multiply; }
+  .qr-box canvas { image-rendering: pixelated; }
+  .frame-ghost { opacity: .35; }
+  .frame-chosen { outline: 2px solid var(--accent); }
   /* Font Awesome icons */
   button i, h2 i, .status-icon { pointer-events: none; }
   .controls button i, .modal-content button i, .share-actions button i { width: 1.15em; text-align: center; }
@@ -618,7 +622,7 @@
 
 <div class="header">
   <div class="logo-group">
-    <div class="logo"><i class="fa-solid fa-clapperboard" style="color:var(--accent)" aria-hidden="true"></i> <span>WAnis</span><small>Web Animate Studio</small><span class="ver">r5</span></div>
+    <div class="logo"><i class="fa-solid fa-clapperboard" style="color:var(--accent)" aria-hidden="true"></i> <span>WAnis</span><small>Web Animate Studio</small><span class="ver">r6</span></div>
     <div class="project-badge hidden" id="projectBadge">Untitled</div>
   </div>
   <div class="controls">
@@ -627,13 +631,13 @@
     <button id="shareBtn" data-tip="Share|Get a link anyone can open"><i class="fa-solid fa-share-nodes" aria-hidden="true"></i> Share</button>
     <button id="sizeBtn" data-tip="Canvas size|Change width and height"><i class="fa-solid fa-expand" aria-hidden="true"></i> Size</button>
     <button id="playBtn" class="success" data-tip="Play|Preview your animation|Space"><i class="fa-solid fa-play" aria-hidden="true"></i> Play</button>
-    <button id="stopBtn" data-tip="Stop|Stop playback|Space"><i class="fa-solid fa-stop" aria-hidden="true"></i> Stop</button>
     <button id="undoBtn" data-tip="Undo|Take back the last thing|Ctrl+Z"><i class="fa-solid fa-rotate-left" aria-hidden="true"></i> Undo</button>
     <button id="redoBtn" data-tip="Redo|Put it back|Ctrl+Y"><i class="fa-solid fa-rotate-right" aria-hidden="true"></i> Redo</button>
     <button id="clearBtn" data-tip="Clear|Clear current frame or all frames"><i class="fa-solid fa-broom" aria-hidden="true"></i> Clear</button>
     <button id="exportGifBtn" data-tip="GIF|Save animation as a GIF|Shift+click = instant download"><i class="fa-solid fa-photo-film" aria-hidden="true"></i> GIF</button>
     <button id="exportMp4Btn" data-tip="Video|Save as MP4 (or WebM if needed)|Shift+click = instant"><i class="fa-solid fa-video" aria-hidden="true"></i> MP4</button>
     <button id="exportPngBtn" data-tip="PNG|Save current frame as image|Shift+click = instant"><i class="fa-solid fa-image" aria-hidden="true"></i> PNG</button>
+    <button id="exportZipBtn" data-tip="ZIP|Every frame as a numbered PNG (repeated by its hold)|Shift+click = instant"><i class="fa-solid fa-file-zipper" aria-hidden="true"></i> ZIP</button>
   </div>
 </div>
 
@@ -849,6 +853,7 @@ const UPLOAD_TIMEOUT_MS = 15000;
 const HAS_HOVER = window.matchMedia('(hover: hover)').matches;
 const DEFAULT_FONT = 'Comic Sans MS';
 const CANVAS_FONT_FALLBACK = '"Comic Neue", cursive';
+let simplifyPts = pts => pts; // replaced by simplify-js once it has loaded
 
 const Storage = (() => {
   const DB_NAME = 'wanis_db';
@@ -880,6 +885,16 @@ const Storage = (() => {
       } catch (e) { reject(e); }
     });
   }
+  function dbDel(key) {
+    return new Promise((resolve, reject) => {
+      try {
+        const tx = db.transaction(STORE_NAME, 'readwrite');
+        const req = tx.objectStore(STORE_NAME).delete(key);
+        req.onsuccess = () => resolve();
+        req.onerror = () => reject(req.error);
+      } catch (e) { reject(e); }
+    });
+  }
   function dbSet(key, value) {
     return new Promise((resolve, reject) => {
       try {
@@ -906,6 +921,10 @@ const Storage = (() => {
       catch (e) { available = false; return false; }
     },
     isAvailable: () => available,
+    async del(key) {
+      if (!available) { delete memory[key]; return; }
+      try { await dbDel(key); } catch (_) {}
+    },
     async get(key) {
       if (!available) return memory[key] || null;
       try { return (await dbGet(key)) || null; } catch (_) { return null; }
@@ -967,11 +986,18 @@ function nameExists(name, exceptId) {
   if (!n) return false;
   return Object.keys(projects).some(id => id !== exceptId && projects[id].name.trim().toLowerCase() === n);
 }
+const PROJ_KEY = id => STORAGE_KEY + ':p:' + id;
+const dirtyProjects = new Set();
+// Writes the small index plus only the projects that changed (not every project on every save).
 function persistAll() {
-  const data = { v: 1, projects, order: projectOrder, active: activeProjectId };
-  Storage.set(STORAGE_KEY, data).then(r => {
-    if (r === 'quota') toast('Storage is full — export something to free up space 💾', 4000);
-  }).catch(() => {});
+  Storage.set(STORAGE_KEY, { v: 2, order: projectOrder, active: activeProjectId }).catch(() => {});
+  for (const id of dirtyProjects) {
+    if (!projects[id]) continue;
+    Storage.set(PROJ_KEY(id), projects[id]).then(r => {
+      if (r === 'quota') toast('Storage is full — export something to free up space 💾', 4000);
+    }).catch(() => {});
+  }
+  dirtyProjects.clear();
 }
 function saveCurrentProject() {
   if (!activeProjectId || !projects[activeProjectId]) return;
@@ -983,6 +1009,7 @@ function saveCurrentProject() {
   p.canvasH = CANVAS_H;
   p.recentColors = recentColors.slice();
   p.updatedAt = Date.now();
+  dirtyProjects.add(activeProjectId);
   persistAll();
 }
 function scheduleAutosave() {
@@ -991,7 +1018,7 @@ function scheduleAutosave() {
   autosaveTimer = setTimeout(() => {
     autosaveTimer = null;
     try { saveCurrentProject(); } catch (_) {}
-  }, 800);
+  }, 1500);
 }
 function markDirty() { scheduleAutosave(); }
 
@@ -1017,7 +1044,7 @@ function compactCommand(cmd) {
     case 'pen':
     case 'eraser': {
       const flat = [];
-      for (const p of cmd.points) flat.push(Math.round(p.x), Math.round(p.y));
+      for (const p of simplifyPts(cmd.points, 0.8)) flat.push(Math.round(p.x), Math.round(p.y));
       return [cmd.type === 'pen' ? 'p' : 'e', cmd.color, Math.round(cmd.size), flat];
     }
     case 'line':
@@ -1079,8 +1106,8 @@ async function encodeProject(payload) {
     outBytes = await streamBytes(new CompressionStream('gzip'), data);
     prefix = 'gz.';
   } else {
-    outBytes = data;
-    prefix = 'raw.';
+    try { outBytes = (await loadFflate()).gzipSync(data); prefix = 'gz.'; }
+    catch (_) { outBytes = data; prefix = 'raw.'; }
   }
   let bin = '';
   const chunk = 0x8000;
@@ -1101,9 +1128,9 @@ async function decodeProject(hash) {
   for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
   let outBytes;
   if (prefix === 'gz') {
-    if (typeof DecompressionStream === 'undefined') throw new Error('Decompression not supported');
+    const hasDS = typeof DecompressionStream !== 'undefined';
     try {
-      outBytes = await streamBytes(new DecompressionStream('gzip'), bytes);
+      outBytes = hasDS ? await streamBytes(new DecompressionStream('gzip'), bytes) : (await loadFflate()).gunzipSync(bytes);
     } catch (_) {
       // Chrome reports a cut-off gzip stream as a confusing "TypeError: Failed to fetch"
       const err = new Error('The share data is incomplete or corrupted. The link was most likely cut off when it was copied or sent (only ' + hash.length + ' characters arrived).');
@@ -1295,31 +1322,33 @@ async function shareCurrentProject() {
   }
 }
 
-function showQr(text) {
+async function showQr(text) {
   const qrBox = document.getElementById('shareQrBox');
   if (text.length > 2000) {
     toast('Link is too long for a QR code — use Copy instead', 3000);
     return;
   }
+  let qr;
+  try { qr = (await loadUqr()).encode(text, { ecc: 'L' }); }
+  catch (e) { toast("Couldn't build the QR code — use Copy instead", 3000); return; }
 
-  qrBox.innerHTML = `<div id="qrcode-canvas"></div><small>Scan with phone camera → opens and imports automatically</small><button id="downloadQrBtn" class="success" style="margin-top:8px;width:100%;font-size:12px;padding:6px;">${ico('download')} Save QR as Image</button>`;
+  qrBox.innerHTML = `<canvas id="qrCanvas"></canvas><small>Scan with phone camera → opens and imports automatically</small><button id="downloadQrBtn" class="success" style="margin-top:8px;width:100%;font-size:12px;padding:6px;">${ico('download')} Save QR as Image</button>`;
   qrBox.style.display = 'flex';
 
-  new QRCode(document.getElementById("qrcode-canvas"), {
-    text: text,
-    width: 200,
-    height: 200,
-    colorDark : "#000000",
-    colorLight : "#ffffff",
-    correctLevel : QRCode.CorrectLevel.L
-  });
+  const n = qr.size, quiet = 3;
+  const cell = Math.max(2, Math.floor(480 / (n + quiet * 2)));
+  const px = (n + quiet * 2) * cell;
+  const qc = document.getElementById('qrCanvas');
+  qc.width = qc.height = px;
+  const g = qc.getContext('2d');
+  g.fillStyle = '#ffffff'; g.fillRect(0, 0, px, px);
+  g.fillStyle = '#000000';
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (qr.data[y][x]) g.fillRect((x + quiet) * cell, (y + quiet) * cell, cell, cell);
 
   document.getElementById('downloadQrBtn').onclick = () => {
     try {
-      const canvas = qrBox.querySelector('canvas');
-      const url = canvas.toDataURL('image/png');
       const a = document.createElement('a');
-      a.href = url; a.download = 'wanis_share_qr.png';
+      a.href = qc.toDataURL('image/png'); a.download = 'wanis_share_qr.png';
       document.body.appendChild(a); a.click();
       setTimeout(() => { a.remove(); }, 1000);
     } catch (e) {
@@ -1483,6 +1512,7 @@ async function importFromEncoded(encoded, opts) {
     currentFrame: 0, recentColors: []
   };
   projectOrder.push(id);
+  dirtyProjects.add(id);
   persistAll();
 
   onProgress(95, 'Opening project…');
@@ -1491,6 +1521,8 @@ async function importFromEncoded(encoded, opts) {
   } catch (e) {
     try {
       delete projects[id];
+      dirtyProjects.delete(id);
+      Storage.del(PROJ_KEY(id));
       projectOrder = projectOrder.filter(x => x !== id);
       persistAll();
     } catch (_) {}
@@ -1588,6 +1620,7 @@ function openProject(id) {
   const p = projects[id];
 
   activeProjectId = id;
+  rasterLRU.length = 0;
 
   const w = Math.max(MIN_CANVAS, Math.min(MAX_CANVAS, parseInt(p.canvasW) || 800));
   const h = Math.max(MIN_CANVAS, Math.min(MAX_CANVAS, parseInt(p.canvasH) || 500));
@@ -1603,7 +1636,7 @@ function openProject(id) {
   layoutCanvas();
   drawGrid();
   rebuildThumbnails();
-  renderCurrentFrame();
+  renderCurrentFrame(true);
   renderRecentColors();
   updateStatus();
   updateTrashButton();
@@ -1622,6 +1655,7 @@ function createNewProject(name) {
     currentFrame: 0, recentColors: []
   };
   projectOrder.push(id);
+  dirtyProjects.add(id);
   persistAll();
   openProject(id);
   toast('Created "' + clean + '" — let\'s animate! ✨', 2400);
@@ -1634,6 +1668,8 @@ function deleteProject(id) {
     const p = projects[id];
     const wasActive = id === activeProjectId;
     delete projects[id];
+    dirtyProjects.delete(id);
+    Storage.del(PROJ_KEY(id));
     projectOrder = projectOrder.filter(x => x !== id);
     if (projectOrder.length === 0) {
       activeProjectId = null;
@@ -1803,6 +1839,7 @@ function submitNewProject() {
     const wasActive = renameTargetId === activeProjectId;
     projects[renameTargetId].name = name;
     projects[renameTargetId].updatedAt = Date.now();
+    dirtyProjects.add(renameTargetId);
     persistAll();
     renameTargetId = null;
     document.getElementById('newProjectModal').classList.remove('show');
@@ -1870,39 +1907,37 @@ function cmdTypeLabel(type) {
   return ({ pen: 'stroke', eraser: 'eraser', line: 'line', rect: 'rectangle', circle: 'circle', fill: 'fill', text: 'text' }[type] || 'action');
 }
 
+// Rasters are cached per frame but bounded, so hundreds of frames can't exhaust memory.
+const RASTER_PIXEL_BUDGET = (matchMedia('(pointer: coarse)').matches || (navigator.deviceMemory || 8) <= 4) ? 48e6 : 96e6;
+const rasterLRU = [];
+function touchRaster(f) { const i = rasterLRU.indexOf(f); if (i !== -1) rasterLRU.splice(i, 1); rasterLRU.push(f); }
+function dropRaster(f) { const i = rasterLRU.indexOf(f); if (i !== -1) rasterLRU.splice(i, 1); f._raster = null; f._thumb = null; }
+
 class Frame {
   constructor(commands, holdDuration) {
     this.commands = commands || [];
     this.holdDuration = holdDuration || 1;
     this._raster = null;
-    this._ghost = null;
+    this._thumb = null;
   }
-  invalidate() { this._raster = null; this._ghost = null; }
+  invalidate() { dropRaster(this); }
   getRaster() {
-    if (this._raster) return this._raster;
+    if (this._raster) { touchRaster(this); return this._raster; }
     const c = document.createElement('canvas');
     c.width = CANVAS_W; c.height = CANVAS_H;
-    const cc = c.getContext('2d');
+    const cc = c.getContext('2d', { willReadFrequently: true });
     cc.fillStyle = '#ffffff';
     cc.fillRect(0, 0, CANVAS_W, CANVAS_H);
     for (const cmd of this.commands) applyCommand(cmd, cc);
     this._raster = c;
+    touchRaster(this);
     return c;
   }
-  getGhost() {
-    if (this._ghost) return this._ghost;
-    const tmp = document.createElement('canvas');
-    tmp.width = CANVAS_W; tmp.height = CANVAS_H;
-    const tctx = tmp.getContext('2d', { willReadFrequently: true });
-    tctx.drawImage(this.getRaster(), 0, 0);
-    const img = tctx.getImageData(0, 0, CANVAS_W, CANVAS_H);
-    const d = img.data;
-    for (let i = 0; i < d.length; i += 4) {
-      if (d[i] > WHITE_THRESHOLD && d[i+1] > WHITE_THRESHOLD && d[i+2] > WHITE_THRESHOLD) d[i+3] = 0;
-    }
-    tctx.putImageData(img, 0, 0);
-    this._ghost = tmp;
-    return tmp;
+  // Append one command and paint just that command onto the cached bitmap (no full replay).
+  addCommand(cmd) {
+    this.commands.push(cmd);
+    if (this._raster) applyCommand(cmd, this._raster.getContext('2d'));
+    this._thumb = null;
   }
 }
 
@@ -1928,6 +1963,9 @@ let playRafId = null;
 let playStartTime = 0;
 let playRenderedFrames = null;
 let playFps = 12;
+let preparingPlay = false;
+let playSchedule = null;
+let playLastShown = -1;
 let clipboardFrame = null;
 let trash = [];
 let exportInProgress = false;
@@ -2020,8 +2058,10 @@ function showExportResult(blob, filename, ext, mediaType) {
   const url = trackUrl(URL.createObjectURL(blob));
   if (mediaType === 'image') {
     preview.innerHTML = '<img src="' + url + '" alt="Preview" style="max-width:100%;max-height:50vh;border-radius:10px;margin:10px auto;display:block;">';
-  } else {
+  } else if (mediaType === 'video') {
     preview.innerHTML = '<video src="' + url + '" controls loop playsinline style="max-width:100%;max-height:50vh;border-radius:10px;margin:10px auto;display:block;"></video>';
+  } else {
+    preview.innerHTML = '<div style="font-size:48px;margin:14px;color:var(--accent)">' + ico('file-zipper') + '</div>';
   }
   const isTouch = ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
   hint.style.display = 'block';
@@ -2051,28 +2091,40 @@ function floodFillCtx(c, x, y, color) {
   const w = c.canvas.width, h = c.canvas.height;
   x = Math.floor(x); y = Math.floor(y);
   if (x < 0 || y < 0 || x >= w || y >= h) return;
-  const imgData = c.getImageData(0, 0, w, h);
-  const data = imgData.data;
-  const tIdx = (y*w+x)*4;
-  const tColor = [data[tIdx], data[tIdx+1], data[tIdx+2], data[tIdx+3]];
+  const img = c.getImageData(0, 0, w, h);
+  const d = img.data;
+  const ti = (y * w + x) * 4;
+  const tr = d[ti], tg = d[ti + 1], tb = d[ti + 2], ta = d[ti + 3];
   const fc = hexToRgb(color);
-  if (tColor[0]===fc[0] && tColor[1]===fc[1] && tColor[2]===fc[2] && tColor[3]===fc[3]) return;
+  if (tr === fc[0] && tg === fc[1] && tb === fc[2] && ta === fc[3]) return;
   const tol = 32;
-  const match = idx => Math.abs(data[idx]-tColor[0])<tol && Math.abs(data[idx+1]-tColor[1])<tol && Math.abs(data[idx+2]-tColor[2])<tol && Math.abs(data[idx+3]-tColor[3])<tol;
+  const match = i => Math.abs(d[i] - tr) < tol && Math.abs(d[i + 1] - tg) < tol && Math.abs(d[i + 2] - tb) < tol && Math.abs(d[i + 3] - ta) < tol;
+  const visited = new Uint8Array(w * h);
   const stack = [x, y];
-  const visited = new Uint8Array(w*h);
+  // Scanline fill: paints whole horizontal runs, far fewer steps than pixel-by-pixel.
   while (stack.length) {
     const cy = stack.pop(), cx = stack.pop();
-    if (cx<0 || cy<0 || cx>=w || cy>=h) continue;
-    const pid = cy*w+cx;
-    if (visited[pid]) continue;
-    visited[pid] = 1;
-    const idx = pid*4;
-    if (!match(idx)) continue;
-    data[idx]=fc[0]; data[idx+1]=fc[1]; data[idx+2]=fc[2]; data[idx+3]=fc[3];
-    stack.push(cx+1,cy, cx-1,cy, cx,cy+1, cx,cy-1);
+    if (visited[cy * w + cx]) continue;
+    let lx = cx;
+    while (lx > 0 && !visited[cy * w + lx - 1] && match((cy * w + lx - 1) * 4)) lx--;
+    let up = false, down = false;
+    for (let px = lx; px < w; px++) {
+      const pid = cy * w + px;
+      if (visited[pid] || !match(pid * 4)) break;
+      visited[pid] = 1;
+      const i = pid * 4;
+      d[i] = fc[0]; d[i + 1] = fc[1]; d[i + 2] = fc[2]; d[i + 3] = fc[3];
+      if (cy > 0) {
+        const u = (cy - 1) * w + px, ok = !visited[u] && match(u * 4);
+        if (ok && !up) { stack.push(px, cy - 1); up = true; } else if (!ok) up = false;
+      }
+      if (cy < h - 1) {
+        const dn = (cy + 1) * w + px, ok = !visited[dn] && match(dn * 4);
+        if (ok && !down) { stack.push(px, cy + 1); down = true; } else if (!ok) down = false;
+      }
+    }
   }
-  c.putImageData(imgData, 0, 0);
+  c.putImageData(img, 0, 0);
 }
 
 function applyCommand(cmd, c) {
@@ -2154,11 +2206,17 @@ function findTextAt(commands, pos) {
 
 // Free cached bitmaps of far-away frames when the canvas is big and there are many frames.
 function trimCaches() {
-  if (isPlaying || exportInProgress || CANVAS_W * CANVAS_H * frames.length < 1.2e8) return;
-  frames.forEach((f, i) => { if (Math.abs(i - currentFrame) > 1) { f._raster = null; f._ghost = null; } });
+  const px = CANVAS_W * CANVAS_H;
+  if (rasterLRU.length * px <= RASTER_PIXEL_BUDGET) return;
+  const keep = new Set([frames[currentFrame - 1], frames[currentFrame], frames[currentFrame + 1]]);
+  for (let i = 0; i < rasterLRU.length && rasterLRU.length * px > RASTER_PIXEL_BUDGET;) {
+    const f = rasterLRU[i];
+    if (keep.has(f)) { i++; continue; }
+    f._raster = null; rasterLRU.splice(i, 1);
+  }
 }
 
-function renderCurrentFrame() {
+function renderCurrentFrame(skipSave) {
   trimCaches();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.clearRect(0, 0, CANVAS_W, CANVAS_H);
@@ -2166,19 +2224,18 @@ function renderCurrentFrame() {
   updateOnionSkin();
   updateFrameThumbnail(currentFrame);
   updateUndoRedoButtons();
-  markDirty();
+  if (!skipSave) markDirty();
 }
 
-function renderGhost(frame, targetCtx) {
-  targetCtx.drawImage(frame.getGhost(), 0, 0);
-}
+
 
 function updateOnionSkin() {
   onionCtx.setTransform(1, 0, 0, 1, 0, 0);
   onionCtx.clearRect(0, 0, CANVAS_W, CANVAS_H);
   if (!onionBtn.classList.contains('active')) return;
-  if (currentFrame > 0) { onionCtx.globalAlpha = 0.28; renderGhost(frames[currentFrame-1], onionCtx); }
-  if (currentFrame < frames.length - 1) { onionCtx.globalAlpha = 0.16; renderGhost(frames[currentFrame+1], onionCtx); }
+  // The canvas uses CSS mix-blend-mode: multiply, so the white paper of neighbouring frames disappears by itself.
+  if (currentFrame > 0) { onionCtx.globalAlpha = 0.28; onionCtx.drawImage(frames[currentFrame - 1].getRaster(), 0, 0); }
+  if (currentFrame < frames.length - 1) { onionCtx.globalAlpha = 0.16; onionCtx.drawImage(frames[currentFrame + 1].getRaster(), 0, 0); }
   onionCtx.globalAlpha = 1;
 }
 
@@ -2376,7 +2433,7 @@ function startTextInput(pos) {
     wrapper._commit = null;
     if (!val) return;
     pushUndo();
-    frames[currentFrame].commands.push({
+    frames[currentFrame].addCommand({
       type: 'text',
       x: pos.x,
       y: pos.y,
@@ -2385,7 +2442,6 @@ function startTextInput(pos) {
       size: fontSize,
       font: selectedFont
     });
-    frames[currentFrame].invalidate();
     renderCurrentFrame();
     flashStatus('Text added');
   };
@@ -2434,8 +2490,7 @@ function startDraw(e) {
 
   if (currentTool === 'fill') {
     pushUndo();
-    frames[currentFrame].commands.push({ type: 'fill', x: pos.x, y: pos.y, color: fillColor });
-    frames[currentFrame].invalidate();
+    frames[currentFrame].addCommand({ type: 'fill', x: pos.x, y: pos.y, color: fillColor });
     isDrawing = false;
     renderCurrentFrame();
     flashStatus('Filled');
@@ -2467,10 +2522,19 @@ function draw(e) {
       draggingText.cmd.x = newX;
       draggingText.cmd.y = newY;
       draggingText.moved = true;
-      frames[currentFrame].invalidate();
+      if (!draggingText.base) {
+        // everything except the dragged text, painted once
+        const b = document.createElement('canvas');
+        b.width = CANVAS_W; b.height = CANVAS_H;
+        const bc = b.getContext('2d', { willReadFrequently: true });
+        bc.fillStyle = '#ffffff'; bc.fillRect(0, 0, CANVAS_W, CANVAS_H);
+        frames[currentFrame].commands.forEach((c, i) => { if (i !== draggingText.idx) applyCommand(c, bc); });
+        draggingText.base = b;
+      }
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.clearRect(0, 0, CANVAS_W, CANVAS_H);
-      ctx.drawImage(frames[currentFrame].getRaster(), 0, 0);
+      ctx.drawImage(draggingText.base, 0, 0);
+      applyCommand(draggingText.cmd, ctx);
     }
     return;
   }
@@ -2537,14 +2601,13 @@ function endDraw() {
       lastRawPos = null;
     }
     pushUndo();
-    frames[currentFrame].commands.push(liveStroke);
-    frames[currentFrame].invalidate();
+    liveStroke.points = simplifyPts(liveStroke.points, 0.6); // fewer points = smaller files and links
+    frames[currentFrame].addCommand(liveStroke);
     liveStroke = null; smoothBuffer = [];
     renderCurrentFrame();
   } else if (shapePreview) {
     pushUndo();
-    frames[currentFrame].commands.push(shapePreview);
-    frames[currentFrame].invalidate();
+    frames[currentFrame].addCommand(shapePreview);
     shapePreview = null;
     renderCurrentFrame();
   }
@@ -2603,7 +2666,7 @@ function addFrame() {
 }
 function doDeleteFrame(index) {
   trash.push({ frame: cloneFrame(frames[index]), index: index });
-  frames.splice(index, 1);
+  dropRaster(frames.splice(index, 1)[0]);
   undoStack.splice(index, 1);
   redoStack.splice(index, 1);
   if (currentFrame > index) currentFrame--;
@@ -2659,8 +2722,9 @@ function selectFrame(index) {
     if (typeof el._commit === 'function') { try { el._commit(); } catch (_) {} }
   });
   currentFrame = index;
+  if (projects[activeProjectId]) projects[activeProjectId].currentFrame = index;
   document.querySelectorAll('.frame').forEach((el, i) => el.classList.toggle('active', i === index));
-  renderCurrentFrame(); updateStatus(); scrollFrameIntoView(index);
+  renderCurrentFrame(true); updateStatus(); scrollFrameIntoView(index);
 }
 function cycleHold(index, delta) {
   const f = frames[index];
@@ -2680,30 +2744,55 @@ function updateHoldBadge(index) {
   badge.classList.toggle('long', n > 1);
 }
 // Draw a thumbnail that keeps the canvas aspect ratio (letterboxed).
-function drawThumb(c, f) {
-  const r = f.getRaster();
-  const s = Math.min(THUMB_SIZE / r.width, THUMB_SIZE / r.height);
-  const w = r.width * s, h = r.height * s;
-  c.fillStyle = '#e6e6e6';
-  c.fillRect(0, 0, THUMB_SIZE, THUMB_SIZE);
-  c.drawImage(r, (THUMB_SIZE - w) / 2, (THUMB_SIZE - h) / 2, w, h);
+const THUMB_PX = THUMB_SIZE * 2;
+function renderThumbInto(thumbCanvas, f) {
+  if (!thumbCanvas) return;
+  if (!f._thumb) {
+    const r = f.getRaster();
+    const s = Math.min(THUMB_PX / r.width, THUMB_PX / r.height);
+    const w = r.width * s, h = r.height * s;
+    const tc = document.createElement('canvas');
+    tc.width = tc.height = THUMB_PX;
+    const c = tc.getContext('2d');
+    c.fillStyle = '#e6e6e6'; c.fillRect(0, 0, THUMB_PX, THUMB_PX);
+    c.drawImage(r, (THUMB_PX - w) / 2, (THUMB_PX - h) / 2, w, h);
+    f._thumb = tc;
+  }
+  const g = thumbCanvas.getContext('2d');
+  g.clearRect(0, 0, THUMB_PX, THUMB_PX);
+  g.drawImage(f._thumb, 0, 0);
+}
+// Thumbnails are only painted when they scroll into view, so 500 frames don't mean 500 replays.
+let thumbObserver = null;
+function getThumbObserver() {
+  if (!thumbObserver && 'IntersectionObserver' in window) {
+    thumbObserver = new IntersectionObserver(entries => {
+      for (const en of entries) {
+        if (!en.isIntersecting) continue;
+        const el = en.target;
+        thumbObserver.unobserve(el);
+        const f = frames[+el.dataset.index];
+        if (f && el.isConnected) renderThumbInto(el.querySelector('canvas'), f);
+      }
+    }, { root: framesContainer, rootMargin: '0px 300px' });
+  }
+  return thumbObserver;
 }
 function updateFrameThumbnail(index) {
-  const frameEl = document.querySelectorAll('.frame')[index];
-  if (!frameEl) return;
-  const thumb = frameEl.querySelector('canvas');
-  if (!thumb) return;
-  const tctx = thumb.getContext('2d');
-  tctx.clearRect(0, 0, THUMB_SIZE, THUMB_SIZE);
-  drawThumb(tctx, frames[index]);
+  const frameEl = framesContainer.children[index];
+  if (!frameEl || !frames[index]) return;
+  renderThumbInto(frameEl.querySelector('canvas'), frames[index]);
 }
 function rebuildThumbnails() {
+  if (thumbObserver) thumbObserver.disconnect();
   framesContainer.innerHTML = '';
+  const frag = document.createDocumentFragment();
   frames.forEach((frame, i) => {
     const div = document.createElement('div');
     div.className = 'frame' + (i === currentFrame ? ' active' : '');
+    div.dataset.index = i;
     const thumb = document.createElement('canvas');
-    thumb.width = THUMB_SIZE; thumb.height = THUMB_SIZE;
+    thumb.width = THUMB_PX; thumb.height = THUMB_PX;
     div.appendChild(thumb);
     const num = document.createElement('div');
     num.className = 'num';
@@ -2722,42 +2811,66 @@ function rebuildThumbnails() {
     del.onclick = e => { e.stopPropagation(); deleteFrame(i); };
     div.appendChild(del);
     div.onclick = () => { if (!isPlaying) selectFrame(i); };
-    framesContainer.appendChild(div);
-    const tctx = thumb.getContext('2d');
-    drawThumb(tctx, frame);
+    frag.appendChild(div);
   });
+  framesContainer.appendChild(frag);
+  const io = getThumbObserver();
+  if (io) Array.from(framesContainer.children).forEach(el => io.observe(el));
+  else frames.forEach((f, i) => renderThumbInto(framesContainer.children[i].querySelector('canvas'), f));
   requestAnimationFrame(() => { updateFrameScrollIndicators(); scrollFrameIntoView(currentFrame); });
 }
 
-function play() {
-  if (isPlaying) return;
+async function play() {
+  if (isPlaying || preparingPlay) return;
   const totalTicks = frames.reduce((s, f) => s + f.holdDuration, 0);
   if (totalTicks < 2) { toast('A 1-frame animation is just a picture 😅 Add another frame!', 3500); return; }
-  playFps = getFps();
-  playRenderedFrames = frames.map(f => f.getRaster());
-  playbackCanvas.width = CANVAS_W; playbackCanvas.height = CANVAS_H;
-  playbackOverlay.classList.add('show');
-  isPlaying = true;
-  playStartTime = performance.now();
-  document.getElementById('playBtn').classList.add('active');
-  playRafId = requestAnimationFrame(playTick);
+  preparingPlay = true;
+  try {
+    const scale = Math.min(1, 1280 / Math.max(CANVAS_W, CANVAS_H));
+    const pw = Math.max(1, Math.round(CANVAS_W * scale)), ph = Math.max(1, Math.round(CANVAS_H * scale));
+    const rendered = [];
+    for (let i = 0; i < frames.length; i++) {
+      const src = frames[i].getRaster();
+      if (scale === 1) rendered.push(src);
+      else {
+        const c = document.createElement('canvas');
+        c.width = pw; c.height = ph;
+        c.getContext('2d').drawImage(src, 0, 0, pw, ph);
+        rendered.push(c);
+      }
+      trimCaches();
+      if (frames.length > 12 && i % 6 === 5) {
+        toast('Preparing animation… ' + (i + 1) + '/' + frames.length, 1200);
+        await new Promise(r => setTimeout(r, 0));
+      }
+    }
+    playSchedule = [];
+    frames.forEach((f, i) => { for (let k = 0; k < f.holdDuration; k++) playSchedule.push(i); });
+    playRenderedFrames = rendered;
+    playFps = getFps();
+    playbackCanvas.width = pw; playbackCanvas.height = ph;
+    playLastShown = -1;
+    playbackOverlay.classList.add('show');
+    isPlaying = true;
+    playStartTime = performance.now();
+    document.getElementById('playBtn').classList.add('active');
+    playRafId = requestAnimationFrame(playTick);
+  } finally {
+    preparingPlay = false;
+  }
 }
 function playTick(timestamp) {
   if (!isPlaying) return;
   const frameTime = 1000 / playFps;
-  const totalTicks = frames.reduce((s, f) => s + f.holdDuration, 0);
-  const totalDuration = totalTicks * frameTime;
-  const elapsed = (timestamp - playStartTime) % totalDuration;
-  const tickIdx = Math.floor(elapsed / frameTime);
-  let acc = 0, shown = 0;
-  for (let i = 0; i < frames.length; i++) {
-    acc += frames[i].holdDuration;
-    if (tickIdx < acc) { shown = i; break; }
+  const tick = Math.floor(((timestamp - playStartTime) % (playSchedule.length * frameTime)) / frameTime);
+  const shown = playSchedule[Math.min(Math.max(tick, 0), playSchedule.length - 1)];
+  if (shown !== playLastShown) {
+    playLastShown = shown;
+    playbackCtx.setTransform(1, 0, 0, 1, 0, 0);
+    playbackCtx.fillStyle = '#ffffff';
+    playbackCtx.fillRect(0, 0, playbackCanvas.width, playbackCanvas.height);
+    playbackCtx.drawImage(playRenderedFrames[shown], 0, 0, playbackCanvas.width, playbackCanvas.height);
   }
-  playbackCtx.setTransform(1, 0, 0, 1, 0, 0);
-  playbackCtx.fillStyle = '#ffffff';
-  playbackCtx.fillRect(0, 0, CANVAS_W, CANVAS_H);
-  playbackCtx.drawImage(playRenderedFrames[shown], 0, 0);
   playRafId = requestAnimationFrame(playTick);
 }
 function stop() {
@@ -2766,12 +2879,13 @@ function stop() {
   playbackOverlay.classList.remove('show');
   document.getElementById('playBtn').classList.remove('active');
   playRenderedFrames = null;
-  renderCurrentFrame();
+  playSchedule = null;
+  renderCurrentFrame(true);
 }
 
 function setExportBusy(busy) {
   exportInProgress = busy;
-  ['exportGifBtn', 'exportMp4Btn', 'exportPngBtn'].forEach(id => { document.getElementById(id).disabled = busy; });
+  ['exportGifBtn', 'exportMp4Btn', 'exportPngBtn', 'exportZipBtn'].forEach(id => { document.getElementById(id).disabled = busy; });
 }
 function openModal(titleText, textText) {
   revokeAllUrls();
@@ -2805,10 +2919,18 @@ const loadGifenc = () => loadModule([
   'https://unpkg.com/gifenc@1.0.3/+esm',
   'https://esm.sh/gifenc@1.0.3'
 ], m => m.GIFEncoder && m.quantize && m.applyPalette);
+const loadFflate = () => loadModule([
+  'https://cdn.jsdelivr.net/npm/fflate@0.8.2/+esm',
+  'https://esm.sh/fflate@0.8.2'
+], m => m.zipSync && m.gzipSync && m.gunzipSync);
+const loadUqr = () => loadModule([
+  'https://cdn.jsdelivr.net/npm/uqr@0.1.3/+esm',
+  'https://esm.sh/uqr@0.1.3'
+], m => typeof m.encode === 'function');
 const loadMediabunny = () => loadModule([
-  'https://cdn.jsdelivr.net/npm/mediabunny@1.60.0/+esm',
-  'https://unpkg.com/mediabunny@1.60.0/+esm',
-  'https://esm.sh/mediabunny@1.60.0'
+  'https://cdn.jsdelivr.net/npm/mediabunny@1.66.6/+esm',
+  'https://unpkg.com/mediabunny@1.66.6/+esm',
+  'https://esm.sh/mediabunny@1.66.6'
 ], m => m.Output && m.CanvasSource && m.BufferTarget);
 
 async function exportPNG(quick) {
@@ -2865,15 +2987,14 @@ async function exportGIF(quick) {
     for (let i = 0; i < frames.length; i++) {
       const frame = frames[i];
       const delay = Math.round((1000 / fps) * frame.holdDuration);
-      const c = makeTempCanvas();
-      c.getContext('2d').drawImage(frame.getRaster(), 0, 0);
-      const img = c.getContext('2d').getImageData(0, 0, CANVAS_W, CANVAS_H);
+      const img = frame.getRaster().getContext('2d').getImageData(0, 0, CANVAS_W, CANVAS_H);
       const palette = quantize(img.data, 256);
       const index = applyPalette(img.data, palette);
       gif.writeFrame(index, CANVAS_W, CANVAS_H, { palette: palette, delay: delay });
       const pct = Math.round(((i+1) / frames.length) * 100);
       progressFill.style.width = pct + '%';
       modalText.textContent = 'Encoding frame ' + (i+1) + ' / ' + frames.length + '… ' + pct + '%';
+      trimCaches();
       await new Promise(r => setTimeout(r, 0));
     }
     gif.finish();
@@ -2942,6 +3063,7 @@ async function exportMP4(quick) {
       rctx.drawImage(frame.getRaster(), 0, 0);
       await vs.add(t, dur);
       t += dur;
+      trimCaches();
       const pct = Math.round(((i+1) / frames.length) * 100);
       progressFill.style.width = pct + '%';
       modalText.textContent = ext.toUpperCase() + ' frame ' + (i+1) + ' / ' + frames.length + '… ' + pct + '%';
@@ -2979,6 +3101,77 @@ async function exportMP4(quick) {
   } finally {
     setExportBusy(false);
   }
+}
+
+async function exportZIP(quick) {
+  if (exportInProgress) return;
+  setExportBusy(true);
+  openModal('Creating ZIP', 'Loading ZIP library…');
+  const modalText = document.getElementById('modalText');
+  const progressFill = document.getElementById('progressFill');
+  try {
+    const { zipSync } = await loadFflate();
+    const files = {};
+    const total = frames.reduce((s, f) => s + f.holdDuration, 0);
+    const digits = Math.max(3, String(total).length);
+    let n = 0;
+    for (let i = 0; i < frames.length; i++) {
+      const png = await new Promise(res => frames[i].getRaster().toBlob(res, 'image/png'));
+      if (!png) throw new Error('Could not encode frame ' + (i + 1));
+      const bytes = new Uint8Array(await png.arrayBuffer());
+      for (let k = 0; k < frames[i].holdDuration; k++) { n++; files['frame_' + String(n).padStart(digits, '0') + '.png'] = [bytes, { level: 0 }]; }
+      const pct = Math.round(((i + 1) / frames.length) * 100);
+      progressFill.style.width = pct + '%';
+      modalText.textContent = 'Encoding frame ' + (i + 1) + ' / ' + frames.length + '… ' + pct + '%';
+      trimCaches();
+      await new Promise(r => setTimeout(r, 0));
+    }
+    modalText.textContent = 'Packing ZIP…';
+    await new Promise(r => setTimeout(r, 0));
+    const blob = new Blob([zipSync(files, { level: 0 })], { type: 'application/zip' });
+    const filename = projectSlug() + '_frames_' + Date.now() + '.zip';
+    if (quick) {
+      const result = await saveBlob(blob, filename);
+      if (result === 'failed') {
+        showExportResult(blob, filename, 'zip', 'file');
+        modalText.textContent = "Quick save didn't take — use the button below";
+      } else {
+        closeModal();
+        if (result === 'download' || result === 'download-dataurl' || result === 'opened') flashStatus('ZIP downloaded');
+      }
+    } else {
+      showExportResult(blob, filename, 'zip', 'file');
+    }
+  } catch (err) {
+    modalText.textContent = 'ZIP export failed: ' + err.message;
+    document.getElementById('progressBar').style.display = 'none';
+  } finally {
+    setExportBusy(false);
+  }
+}
+
+// Drag & drop to reorder frames (long-press on touch screens so the strip can still be scrolled)
+function moveFrame(from, to) {
+  if (from == null || to == null || from === to) return;
+  const cur = frames[currentFrame];
+  frames.splice(to, 0, frames.splice(from, 1)[0]);
+  undoStack.splice(to, 0, undoStack.splice(from, 1)[0]);
+  redoStack.splice(to, 0, redoStack.splice(from, 1)[0]);
+  currentFrame = frames.indexOf(cur);
+  rebuildThumbnails(); renderCurrentFrame(); updateStatus();
+}
+async function initFrameSorting() {
+  try {
+    const mm = await loadModule([
+      'https://cdn.jsdelivr.net/npm/sortablejs@1.15.7/+esm',
+      'https://esm.sh/sortablejs@1.15.7'
+    ], m => typeof (m.default || m).create === 'function');
+    (mm.default || mm).create(framesContainer, {
+      animation: 150, draggable: '.frame', delay: 180, delayOnTouchOnly: true, touchStartThreshold: 6,
+      filter: '.hold, .del', preventOnFilter: false, ghostClass: 'frame-ghost', chosenClass: 'frame-chosen',
+      onEnd: evt => moveFrame(evt.oldIndex, evt.newIndex)
+    });
+  } catch (e) { console.warn('[WAnis] SortableJS unavailable — frame reordering disabled', e); }
 }
 
 let sizeIndicatorEl = null;
@@ -3140,7 +3333,6 @@ sizeSlider.oninput = e => {
 
 document.getElementById('addFrameBtn').onclick = addFrame;
 document.getElementById('playBtn').onclick = play;
-document.getElementById('stopBtn').onclick = stop;
 document.getElementById('undoBtn').onclick = undo;
 document.getElementById('redoBtn').onclick = redo;
 document.getElementById('copyFrameBtn').onclick = copyFrame;
@@ -3179,6 +3371,7 @@ onionBtn.onclick = () => { onionBtn.classList.toggle('active'); updateOnionSkin(
 gridBtn.onclick = () => { gridBtn.classList.toggle('active'); drawGrid(); };
 
 document.getElementById('exportPngBtn').onclick = (e) => exportPNG(e.shiftKey);
+document.getElementById('exportZipBtn').onclick = (e) => exportZIP(e.shiftKey);
 document.getElementById('exportGifBtn').onclick = (e) => exportGIF(e.shiftKey);
 document.getElementById('exportMp4Btn').onclick = (e) => exportMP4(e.shiftKey);
 document.getElementById('modalCloseBtn').onclick = closeModal;
@@ -3545,8 +3738,22 @@ async function initProjectSystem() {
     let data = null;
     try { data = await Storage.get(STORAGE_KEY); } catch (_) {}
     if (data && data.projects && data.order) {
+      // Old single-blob format: split into one record per project. Projects first, index last,
+      // and only if every write succeeded, so nothing is lost if storage is full.
       projects = data.projects;
       projectOrder = data.order.filter(id => projects[id]);
+      let ok = true;
+      for (const id of projectOrder) {
+        const r = await Storage.set(PROJ_KEY(id), projects[id]);
+        if (r !== 'stored' && r !== 'memory') ok = false;
+      }
+      if (ok) await Storage.set(STORAGE_KEY, { v: 2, order: projectOrder, active: data.active || null });
+      else projectOrder.forEach(id => dirtyProjects.add(id));
+    } else if (data && Array.isArray(data.order)) {
+      for (const id of data.order) {
+        const pr = await Storage.get(PROJ_KEY(id));
+        if (pr && Array.isArray(pr.frames)) { projects[id] = pr; projectOrder.push(id); }
+      }
     }
     const shareLoaded = await tryLoadFromShareHash();
     if (shareLoaded) {
@@ -3587,6 +3794,14 @@ window.addEventListener('hashchange', () => {
 });
 
 initProjectSystem();
+initFrameSorting();
+loadModule([
+  'https://cdn.jsdelivr.net/npm/simplify-js@1.2.4/+esm',
+  'https://esm.sh/simplify-js@1.2.4'
+], m => typeof (m.default || m) === 'function').then(m => {
+  const fn = m.default || m;
+  simplifyPts = (pts, tol) => pts.length > 2 ? fn(pts, tol, true) : pts;
+}).catch(() => console.warn('[WAnis] simplify-js unavailable — strokes are saved without point reduction'));
 
 // Canvas text only uses a web font once it is loaded: preload them, then redraw.
 if (document.fonts && document.fonts.load) {
