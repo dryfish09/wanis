@@ -1130,40 +1130,87 @@ function syncSwatches() {
   if (p) p.style.background = colorPicker.value;
   if (f) f.style.background = fillColorPicker.value;
 }
+/* patch: own colour picker */
 function setupColorPickers() {
   const pop = document.createElement('div');
-  pop.style.cssText = 'position:fixed;z-index:600;display:none;padding:8px;background:var(--bg-panel);border:1px solid var(--border);border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.6);';
-  const picker = document.createElement('hex-color-picker');
-  /* patch: colorful layout */
-  picker.style.cssText = 'display:flex;flex-direction:column;gap:12px;width:200px;height:200px;';
-  pop.appendChild(picker);
-/* patch: colorful part styles */
-  const pickerStyle = document.createElement('style');
-  pickerStyle.textContent =
-    'hex-color-picker::part(saturation){background-image:linear-gradient(to top,#000,transparent),linear-gradient(to right,#fff,rgba(255,255,255,0))}' +
-    'hex-color-picker::part(hue){flex:0 0 24px;margin:0;border-radius:6px;background:linear-gradient(to right,red 0,#ff0 17%,#0f0 33%,#0ff 50%,#00f 67%,#f0f 83%,red 100%)}';
-  document.head.appendChild(pickerStyle);
-
+  pop.style.cssText = 'position:fixed;z-index:600;display:none;box-sizing:border-box;width:220px;padding:10px;background:var(--bg-panel);border:1px solid var(--border);border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.6);';
+  const sat = document.createElement('canvas');
+  sat.width = 200; sat.height = 160;
+  sat.style.cssText = 'display:block;width:200px;height:160px;border-radius:6px;cursor:crosshair;touch-action:none;';
+  const hue = document.createElement('canvas');
+  hue.width = 200; hue.height = 22;
+  hue.style.cssText = 'display:block;width:200px;height:22px;margin-top:12px;border-radius:6px;cursor:pointer;touch-action:none;';
+  pop.appendChild(sat);
+  pop.appendChild(hue);
   document.body.appendChild(pop);
-  let target = null, targetBtn = null;
-  const close = () => { pop.style.display = 'none'; target = null; };
-  picker.addEventListener('color-changed', (e) => {
+
+  let H = 0, S = 1, V = 1, target = null, targetBtn = null;
+  const hsvToHex = (h, s, v) => {
+    const f = (n) => { const k = (n + h / 60) % 6; const c = v - v * s * Math.max(0, Math.min(k, 4 - k, 1)); return Math.round(c * 255).toString(16).padStart(2, '0'); };
+    return '#' + f(5) + f(3) + f(1);
+  };
+  const hexToHsv = (hex) => {
+    const r = parseInt(hex.slice(1, 3), 16) / 255, g = parseInt(hex.slice(3, 5), 16) / 255, b = parseInt(hex.slice(5, 7), 16) / 255;
+    const max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min;
+    let h = 0;
+    if (d) {
+      if (max === r) h = 60 * (((g - b) / d) % 6);
+      else if (max === g) h = 60 * ((b - r) / d + 2);
+      else h = 60 * ((r - g) / d + 4);
+    }
+    if (h < 0) h += 360;
+    return { h, s: max ? d / max : 0, v: max };
+  };
+  const render = () => {
+    const g = sat.getContext('2d');
+    g.fillStyle = `hsl(${H},100%,50%)`;
+    g.fillRect(0, 0, sat.width, sat.height);
+    const wg = g.createLinearGradient(0, 0, sat.width, 0);
+    wg.addColorStop(0, '#fff'); wg.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = wg; g.fillRect(0, 0, sat.width, sat.height);
+    const bg = g.createLinearGradient(0, 0, 0, sat.height);
+    bg.addColorStop(0, 'rgba(0,0,0,0)'); bg.addColorStop(1, '#000');
+    g.fillStyle = bg; g.fillRect(0, 0, sat.width, sat.height);
+    g.beginPath(); g.arc(S * sat.width, (1 - V) * sat.height, 6, 0, Math.PI * 2);
+    g.lineWidth = 2; g.strokeStyle = '#fff'; g.stroke();
+
+    const hg = hue.getContext('2d');
+    const hgr = hg.createLinearGradient(0, 0, hue.width, 0);
+    for (let i = 0; i <= 6; i++) hgr.addColorStop(i / 6, `hsl(${i * 60},100%,50%)`);
+    hg.fillStyle = hgr; hg.fillRect(0, 0, hue.width, hue.height);
+    hg.fillStyle = '#fff'; hg.fillRect(H / 360 * hue.width - 2, 0, 4, hue.height);
+  };
+  const emit = () => {
     if (!target) return;
-    target.value = e.detail.value;
+    target.value = hsvToHex(H, S, V);
     target.dispatchEvent(new Event('input', { bubbles: true }));
     target.dispatchEvent(new Event('change', { bubbles: true }));
     syncSwatches();
-  });
+    render();
+  };
+  const relPos = (cv, ev) => {
+    const r = cv.getBoundingClientRect();
+    return { x: Math.max(0, Math.min(1, (ev.clientX - r.left) / r.width)), y: Math.max(0, Math.min(1, (ev.clientY - r.top) / r.height)) };
+  };
+  const drag = (cv, fn) => {
+    cv.addEventListener('pointerdown', (ev) => { cv.setPointerCapture(ev.pointerId); fn(ev); });
+    cv.addEventListener('pointermove', (ev) => { if (cv.hasPointerCapture(ev.pointerId)) fn(ev); });
+  };
+  drag(sat, (ev) => { const p = relPos(sat, ev); S = p.x; V = 1 - p.y; emit(); });
+  drag(hue, (ev) => { const p = relPos(hue, ev); H = p.x * 360; emit(); });
+
+  const close = () => { pop.style.display = 'none'; target = null; };
   document.addEventListener('pointerdown', (e) => {
     if (pop.style.display !== 'none' && !pop.contains(e.target) && !(targetBtn && targetBtn.contains(e.target))) close();
   }, true);
   const open = (input, btn) => {
-    if (!customElements.get('hex-color-picker')) { input.click(); return; }   // fallback: native picker
     if (pop.style.display !== 'none' && target === input) { close(); return; }
     target = input; targetBtn = btn;
-    picker.color = input.value;
+    const c = hexToHsv(input.value || '#000000');
+    H = c.h; S = c.s; V = c.v;
+    render();
     const r = btn.getBoundingClientRect();
-    const pw = 216, ph = 216;
+    const pw = 220, ph = 220;
     const left = Math.max(8, Math.min(r.left, window.innerWidth - pw - 8));
     let top = r.bottom + 8;
     if (top + ph > window.innerHeight) top = Math.max(8, r.top - ph - 8);
@@ -1174,7 +1221,6 @@ function setupColorPickers() {
   const penSw = document.getElementById('penSwatch'), fillSw = document.getElementById('fillSwatch');
   penSw.onclick = () => open(colorPicker, penSw);
   fillSw.onclick = () => open(fillColorPicker, fillSw);
-  // recent-colour chips set the inputs directly, so refresh the swatches too
   colorPicker.addEventListener('input', syncSwatches);
   fillColorPicker.addEventListener('input', syncSwatches);
   syncSwatches();
@@ -3227,12 +3273,6 @@ loadModule([
   renderCurrentFrame(true);
 }).catch(() => console.warn('[WAnis] perfect-freehand unavailable, using plain strokes'));
 
-// vanilla-colorful: load the picker element (fallback is the native picker, handled in open())
-setupColorPickers();
-loadModule([
-  'https://cdn.jsdelivr.net/npm/vanilla-colorful@0.7.2/hex-color-picker.js',
-  'https://esm.sh/vanilla-colorful@0.7.2/hex-color-picker.js'
-], () => !!customElements.get('hex-color-picker')).catch(() => console.warn('[WAnis] vanilla-colorful unavailable, using native colour picker'));
 
 // zoom and smoothing controls
 document.getElementById('zoomInBtn').onclick = () => zoomAt(zoomLevel * 1.25);
