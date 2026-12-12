@@ -1194,8 +1194,20 @@ function setupColorPickers() {
     return { x: Math.max(0, Math.min(1, (ev.clientX - r.left) / r.width)), y: Math.max(0, Math.min(1, (ev.clientY - r.top) / r.height)) };
   };
   const drag = (cv, fn) => {
-    cv.addEventListener('pointerdown', (ev) => { cv.setPointerCapture(ev.pointerId); fn(ev); });
-    cv.addEventListener('pointermove', (ev) => { if (cv.hasPointerCapture(ev.pointerId)) fn(ev); });
+    const release = (ev) => {
+      try { if (cv.hasPointerCapture(ev.pointerId)) cv.releasePointerCapture(ev.pointerId); } catch (_) {}
+    };
+    cv.addEventListener('pointerdown', (ev) => {
+      ev.preventDefault();
+      try { cv.setPointerCapture(ev.pointerId); } catch (_) {}
+      fn(ev);
+    });
+    cv.addEventListener('pointermove', (ev) => {
+      if (cv.hasPointerCapture(ev.pointerId)) fn(ev);
+    });
+    cv.addEventListener('pointerup', release);
+    cv.addEventListener('pointercancel', release);
+    cv.addEventListener('lostpointercapture', () => {});
   };
   drag(sat, (ev) => { const p = relPos(sat, ev); S = p.x; V = 1 - p.y; emit(); });
   drag(hue, (ev) => { const p = relPos(hue, ev); H = p.x * 360; emit(); });
@@ -1212,9 +1224,11 @@ function setupColorPickers() {
     render();
     const r = btn.getBoundingClientRect();
     const pw = 220, ph = 220;
-    const left = Math.max(8, Math.min(r.left, window.innerWidth - pw - 8));
+    const vpW = (window.visualViewport && window.visualViewport.width) || window.innerWidth;
+    const vpH = (window.visualViewport && window.visualViewport.height) || window.innerHeight;
+    const left = Math.max(8, Math.min(r.left, vpW - pw - 8));
     let top = r.bottom + 8;
-    if (top + ph > window.innerHeight) top = Math.max(8, r.top - ph - 8);
+    if (top + ph > vpH) top = Math.max(8, r.top - ph - 8);
     pop.style.left = left + 'px';
     pop.style.top = top + 'px';
     pop.style.display = 'block';
@@ -1224,6 +1238,16 @@ function setupColorPickers() {
   fillSw.onclick = () => open(fillColorPicker, fillSw);
   colorPicker.addEventListener('input', syncSwatches);
   fillColorPicker.addEventListener('input', syncSwatches);
+  // Nếu giá trị bị đổi từ bên ngoài (recent-color, eyedropper…) trong khi
+  // bảng đang mở, đồng bộ lại H/S/V để con trỏ không lệch màu thực tế.
+  const syncIfOpen = (input) => {
+    if (pop.style.display === 'none' || target !== input) return;
+    const c = hexToHsv(input.value || '#000000');
+    H = c.h; S = c.s; V = c.v;
+    render();
+  };
+  colorPicker.addEventListener('input', () => syncIfOpen(colorPicker));
+  fillColorPicker.addEventListener('input', () => syncIfOpen(fillColorPicker));
   syncSwatches();
 }
 function renderRecentColors() {
