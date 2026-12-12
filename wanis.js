@@ -1646,6 +1646,35 @@ function startTextInput(pos) {
 
   btnRow.appendChild(doneBtn);
 
+/* patch: text grip */
+  // Drag handle: moves the text being typed. Pointer capture keeps the moves on this element.
+  const grip = document.createElement('div');
+  grip.innerHTML = '<i class="fa-solid fa-arrows-up-down-left-right" aria-hidden="true"></i> Drag';
+  grip.style.cssText = 'cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;font-size:11px;color:var(--text-secondary);padding:2px 4px;';
+  const gridPos = (cx, cy) => {
+    const r = canvas.getBoundingClientRect();
+    return { x: (cx - r.left) * CANVAS_W / r.width, y: (cy - r.top) * CANVAS_H / r.height };
+  };
+  let gripOff = null;
+  grip.addEventListener('pointerdown', (ev) => {
+    ev.preventDefault();
+    grip.setPointerCapture(ev.pointerId);
+    const p0 = gridPos(ev.clientX, ev.clientY);
+    gripOff = { x: p0.x - pos.x, y: p0.y - pos.y };
+    grip.style.cursor = 'grabbing';
+  });
+  grip.addEventListener('pointermove', (ev) => {
+    if (!gripOff) return;
+    const p = gridPos(ev.clientX, ev.clientY);
+    pos.x = p.x - gripOff.x;
+    pos.y = p.y - gripOff.y;
+    placePending();
+    renderCurrentFrame(true);
+  });
+  const gripEnd = () => { gripOff = null; grip.style.cursor = 'grab'; };
+  grip.addEventListener('pointerup', gripEnd);
+  grip.addEventListener('pointercancel', gripEnd);
+  wrapper.appendChild(grip);
   wrapper.appendChild(customSelect);
   wrapper.appendChild(input);
   wrapper.appendChild(btnRow);
