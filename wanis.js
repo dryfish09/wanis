@@ -1412,7 +1412,7 @@ function applyCommand(cmd, c) {
       c.textBaseline = 'top';
       c.lineJoin = 'round';
       c.strokeStyle = '#000000';
-      c.lineWidth = Math.max(1, actualSize * 0.12);
+      c.lineWidth = 2; // constant outline: brush size changes font size only, not weight
       c.strokeText(cmd.text, cmd.x, cmd.y);
       c.fillStyle = cmd.color;
       c.fillText(cmd.text, cmd.x, cmd.y);
