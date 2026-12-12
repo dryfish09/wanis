@@ -171,6 +171,29 @@ function cycleSmooth() {
 }
 // Adds one raw pointer sample to the live stroke. Points are stored smoothed; the stroke is drawn as
 // quadratic curves through the midpoints, which matches how applyCommand replays it later.
+/* patch: perfect-freehand */
+// perfect-freehand is loaded at startup; until then (or if it fails) the plain curve drawing is used.
+let pfGetStroke = null;
+function fillPenOutline(c, pts, size, color) {
+  const o = pfGetStroke(pts.map(p => [p.x, p.y, 0.5]), { size, thinning: 0.5, smoothing: 0.5, streamline: 0.5 });
+  if (!o || o.length < 3) return;
+  c.beginPath();
+  c.moveTo(o[0][0], o[0][1]);
+  for (let i = 1; i < o.length - 1; i++) {
+    const mx = (o[i][0] + o[i + 1][0]) / 2, my = (o[i][1] + o[i + 1][1]) / 2;
+    c.quadraticCurveTo(o[i][0], o[i][1], mx, my);
+  }
+  c.closePath();
+  c.fillStyle = color;
+  c.fill();
+}
+// Live preview: repaint the saved frame, then the stroke in progress on top.
+function renderLiveStroke() {
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(0, 0, CANVAS_W, CANVAS_H);
+  ctx.drawImage(frames[currentFrame].getRaster(), 0, 0);
+  if (liveStroke) applyCommand(liveStroke, ctx);
+}
 function strokeAddRaw(pos) {
   if (!liveStroke) return;
   const lvl = STROKE_LEVELS[smoothLevel];
@@ -181,18 +204,8 @@ function strokeAddRaw(pos) {
   const pts = liveStroke.points;
   const prev = pts[pts.length - 1];
   if (Math.hypot(avg.x - prev.x, avg.y - prev.y) < lvl.dist) return;
-  const mid = { x: (prev.x + avg.x) / 2, y: (prev.y + avg.y) / 2 };
-  const tail = liveStroke.tail || prev;
-  ctx.lineWidth = liveStroke.size;
-  ctx.lineCap = 'round';
-  ctx.lineJoin = 'round';
-  ctx.strokeStyle = liveStroke.color;
-  ctx.beginPath();
-  ctx.moveTo(tail.x, tail.y);
-  ctx.quadraticCurveTo(prev.x, prev.y, mid.x, mid.y);
-  ctx.stroke();
-  liveStroke.tail = mid;
   pts.push(avg);
+  renderLiveStroke();
 }
 
 
@@ -1110,6 +1123,54 @@ function addRecentColor(hex) {
     scheduleAutosave();
   }
 }
+/* patch: vanilla-colorful */
+// vanilla-colorful: touch-friendly colour picker. The hidden <input type=color> stays the source of truth.
+function syncSwatches() {
+  const p = document.getElementById('penSwatch'), f = document.getElementById('fillSwatch');
+  if (p) p.style.background = colorPicker.value;
+  if (f) f.style.background = fillColorPicker.value;
+}
+function setupColorPickers() {
+  const pop = document.createElement('div');
+  pop.style.cssText = 'position:fixed;z-index:600;display:none;padding:8px;background:var(--bg-panel);border:1px solid var(--border);border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.6);';
+  const picker = document.createElement('hex-color-picker');
+  picker.style.cssText = 'display:block;width:200px;height:200px;';
+  pop.appendChild(picker);
+  document.body.appendChild(pop);
+  let target = null, targetBtn = null;
+  const close = () => { pop.style.display = 'none'; target = null; };
+  picker.addEventListener('color-changed', (e) => {
+    if (!target) return;
+    target.value = e.detail.value;
+    target.dispatchEvent(new Event('input', { bubbles: true }));
+    target.dispatchEvent(new Event('change', { bubbles: true }));
+    syncSwatches();
+  });
+  document.addEventListener('pointerdown', (e) => {
+    if (pop.style.display !== 'none' && !pop.contains(e.target) && !(targetBtn && targetBtn.contains(e.target))) close();
+  }, true);
+  const open = (input, btn) => {
+    if (!customElements.get('hex-color-picker')) { input.click(); return; }   // fallback: native picker
+    if (pop.style.display !== 'none' && target === input) { close(); return; }
+    target = input; targetBtn = btn;
+    picker.color = input.value;
+    const r = btn.getBoundingClientRect();
+    const pw = 216, ph = 216;
+    const left = Math.max(8, Math.min(r.left, window.innerWidth - pw - 8));
+    let top = r.bottom + 8;
+    if (top + ph > window.innerHeight) top = Math.max(8, r.top - ph - 8);
+    pop.style.left = left + 'px';
+    pop.style.top = top + 'px';
+    pop.style.display = 'block';
+  };
+  const penSw = document.getElementById('penSwatch'), fillSw = document.getElementById('fillSwatch');
+  penSw.onclick = () => open(colorPicker, penSw);
+  fillSw.onclick = () => open(fillColorPicker, fillSw);
+  // recent-colour chips set the inputs directly, so refresh the swatches too
+  colorPicker.addEventListener('input', syncSwatches);
+  fillColorPicker.addEventListener('input', syncSwatches);
+  syncSwatches();
+}
 function renderRecentColors() {
   recentColorsEl.innerHTML = '';
   recentColors.forEach(hex => {
@@ -1119,8 +1180,8 @@ function renderRecentColors() {
     b.style.background = hex;
     b.setAttribute('data-tip', 'Recent ' + hex + '|Click to apply');
     b.addEventListener('click', () => {
-      if (currentTool === 'fill') { fillColor = hex; fillColorPicker.value = hex; }
-      else { currentColor = hex; colorPicker.value = hex; }
+      if (currentTool === 'fill') { fillColor = hex; fillColorPicker.value = hex; syncSwatches(); }
+      else { currentColor = hex; colorPicker.value = hex; syncSwatches(); }
     });
     recentColorsEl.appendChild(b);
   });
@@ -1370,6 +1431,7 @@ function applyCommand(cmd, c) {
     case 'eraser': {
       const pts = cmd.points;
       if (!pts || pts.length === 0) break;
+      if (pts.length > 1 && pfGetStroke) { fillPenOutline(c, pts, cmd.size, cmd.color); break; }
       if (pts.length === 1) {
         c.beginPath();
         c.arc(pts[0].x, pts[0].y, cmd.size/2, 0, Math.PI*2);
@@ -3147,6 +3209,22 @@ async function initProjectSystem() {
 
 updateSizeUI();
 layoutCanvas();
+
+// perfect-freehand: load it, then redraw so saved strokes use the new look too
+loadModule([
+  'https://cdn.jsdelivr.net/npm/perfect-freehand@1.2.3/+esm',
+  'https://esm.sh/perfect-freehand@1.2.3'
+], m => typeof m.getStroke === 'function').then(m => {
+  pfGetStroke = m.getStroke;
+  renderCurrentFrame(true);
+}).catch(() => console.warn('[WAnis] perfect-freehand unavailable, using plain strokes'));
+
+// vanilla-colorful: load the picker element (fallback is the native picker, handled in open())
+setupColorPickers();
+loadModule([
+  'https://cdn.jsdelivr.net/npm/vanilla-colorful@0.7.2/hex-color-picker.js',
+  'https://esm.sh/vanilla-colorful@0.7.2/hex-color-picker.js'
+], () => !!customElements.get('hex-color-picker')).catch(() => console.warn('[WAnis] vanilla-colorful unavailable, using native colour picker'));
 
 // zoom and smoothing controls
 document.getElementById('zoomInBtn').onclick = () => zoomAt(zoomLevel * 1.25);
