@@ -616,6 +616,25 @@
     .add-frame { order: 0; min-width: 52px; width: 52px; height: 52px; }
     .frame { min-width: 52px; height: 52px; }
   }
+
+  /* patch: frame delete button size */
+  /* Touch devices get a global min-height/padding on buttons; reset it for the small X on each frame. */
+  @media (pointer: coarse) {
+    .frame button.del {
+      width: 26px !important;
+      height: 26px !important;
+      min-width: 26px !important;
+      min-height: 26px !important;
+      max-width: 26px !important;
+      max-height: 26px !important;
+      padding: 0 !important;
+      margin: 0 !important;
+      line-height: 1 !important;
+      border-radius: 50% !important;
+      flex: 0 0 auto;
+    }
+  }
+  .frame button.del { box-sizing: border-box; }
 </style>
 </head>
 <body>
