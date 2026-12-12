@@ -1644,6 +1644,19 @@ function startTextInput(pos) {
   doneBtn.className = 'success';
   doneBtn.style.cssText = 'padding:4px 12px; font-size:12px;';
 
+/* patch: text cancel */
+  const cancelBtn = document.createElement('button');
+  cancelBtn.textContent = 'Cancel';
+  cancelBtn.style.cssText = 'padding:4px 12px; font-size:12px;';
+  cancelBtn.onclick = () => {
+    committed = true;
+    document.removeEventListener('pointerdown', closeDropdown);
+    wrapper.remove();
+    wrapper._commit = null;
+    pendingText = null;
+    renderCurrentFrame(true);
+  };
+  btnRow.appendChild(cancelBtn);
   btnRow.appendChild(doneBtn);
 
 /* patch: text grip */
