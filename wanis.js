@@ -2766,10 +2766,22 @@ function switchTool(newTool) {
 }
 toolButtons.forEach(btn => { btn.onclick = () => switchTool(btn.dataset.tool); });
 
-colorPicker.oninput = e => currentColor = e.target.value;
-colorPicker.onchange = e => scheduleAddRecentColor(e.target.value);
-fillColorPicker.oninput = e => fillColor = e.target.value;
-fillColorPicker.onchange = e => scheduleAddRecentColor(e.target.value);
+colorPicker.oninput = e => {
+  currentColor = e.target.value;
+  if (typeof syncSwatches === 'function') syncSwatches();
+};
+colorPicker.onchange = e => {
+  if (typeof syncSwatches === 'function') syncSwatches();
+  scheduleAddRecentColor(e.target.value);
+};
+fillColorPicker.oninput = e => {
+  fillColor = e.target.value;
+  if (typeof syncSwatches === 'function') syncSwatches();
+};
+fillColorPicker.onchange = e => {
+  if (typeof syncSwatches === 'function') syncSwatches();
+  scheduleAddRecentColor(e.target.value);
+};
 sizeSlider.oninput = e => {
   currentSize = parseInt(e.target.value);
   if (currentTool === 'eraser') eraserSize = currentSize;

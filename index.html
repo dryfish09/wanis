@@ -53,15 +53,21 @@
     <button type="button" class="tool-btn" data-tool="fill" aria-pressed="false" data-tip="Fill|Bucket-fill a region|F"><span><i class="fa-solid fa-fill-drip" aria-hidden="true"></i></span><span class="label">Fill</span><span class="kbd-badge">F</span></button>
     <button type="button" class="tool-btn" data-tool="text" aria-pressed="false" data-tip="Text|Click empty space to add, drag text to move|T"><span><i class="fa-solid fa-font" aria-hidden="true"></i></span><span class="label">Text</span><span class="kbd-badge">T</span></button>
     <div class="color-pair">
-      <input type="color" id="colorPicker" class="color-picker" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0;" value="#000000" aria-label="Pen color" data-tip="Pen color|Used by pen, shapes, and text">
-      <button type="button" id="penSwatch" class="swatch" aria-label="Pen color" data-tip="Pen color|Tap to pick a colour"></button>
-      <span>Pen</span>
-    </div>
+  <span style="position:relative;display:inline-block;width:44px;height:34px;flex-shrink:0;">
+    <button type="button" id="penSwatch" class="swatch" style="position:absolute;inset:0;width:100%;height:100%;" aria-label="Pen color" data-tip="Pen color|Tap to pick a colour"></button>
+    <input type="color" id="colorPicker" value="#000000" aria-label="Pen color" data-tip="Pen color|Used by pen, shapes, and text"
+           style="position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;z-index:99;border:0;padding:0;margin:0;touch-action:manipulation;">
+  </span>
+  <span>Pen</span>
+</div>
     <div class="color-pair">
-      <input type="color" id="fillColorPicker" class="color-picker" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0;" value="#ff6b6b" aria-label="Fill color" data-tip="Fill color|Used by bucket tool">
-      <button type="button" id="fillSwatch" class="swatch" aria-label="Fill color" data-tip="Fill color|Tap to pick a colour"></button>
-      <span>Fill</span>
-    </div>
+  <span style="position:relative;display:inline-block;width:44px;height:34px;flex-shrink:0;">
+    <button type="button" id="fillSwatch" class="swatch" style="position:absolute;inset:0;width:100%;height:100%;" aria-label="Fill color" data-tip="Fill color|Tap to pick a colour"></button>
+    <input type="color" id="fillColorPicker" value="#ff6b6b" aria-label="Fill color" data-tip="Fill color|Used by bucket tool"
+           style="position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;z-index:99;border:0;padding:0;margin:0;touch-action:manipulation;">
+  </span>
+  <span>Fill</span>
+</div>
     <button type="button" id="smoothBtn" class="smooth-btn" data-tip="Smoothing|Steadies shaky lines. Tap to change level. Hold Shift while drawing for a straight line"><i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i><span class="smooth-lbl">Low</span></button>
     <div class="recent-colors" id="recentColors"></div>
     <div class="size-value" id="sizeDisplay" data-tip="Brush size|Wheel on canvas also adjusts">8</div>
