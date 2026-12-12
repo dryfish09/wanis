@@ -868,7 +868,8 @@ function openProject(id) {
 
   const w = Math.max(MIN_CANVAS, Math.min(MAX_CANVAS, parseInt(p.canvasW) || 800));
   const h = Math.max(MIN_CANVAS, Math.min(MAX_CANVAS, parseInt(p.canvasH) || 500));
-  applyCanvasSize(w, h, { skipRender: true, skipSave: true });
+  const _sizeChanged = applyCanvasSize(w, h, { skipRender: true, skipSave: true });
+  if (_sizeChanged) dirtyProjects.add(id);
   frames = (p.frames && p.frames.length) ? p.frames.map(f => new Frame(f.commands || [], f.holdDuration || 1)) : [new Frame()];
   currentFrame = Math.max(0, Math.min(p.currentFrame || 0, frames.length - 1));
   fpsInput.value = p.fps || 12;
@@ -968,13 +969,13 @@ function renderProjectList() {
     const renameBtn = document.createElement('button');
     renameBtn.className = 'rename-proj';
     renameBtn.innerHTML = ico('pen');
-    renameBtn.addEventListener('pointerdown', e => { e.stopPropagation(); e.preventDefault(); });
+    renameBtn.addEventListener('pointerdown', e => { e.stopPropagation(); });
     renameBtn.addEventListener('click', e => { e.stopPropagation(); e.preventDefault(); showRenameModal(id); });
     item.appendChild(renameBtn);
     const del = document.createElement('button');
     del.className = 'del-proj';
     del.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-width="2.5" fill="none" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>';
-    del.addEventListener('pointerdown', e => { e.stopPropagation(); e.preventDefault(); });
+    del.addEventListener('pointerdown', e => { e.stopPropagation(); });
     del.addEventListener('click', e => {
       e.stopPropagation(); e.preventDefault();
       const hasContent = (p.frames || []).some(f => f.commands && f.commands.length > 0);
@@ -2632,6 +2633,10 @@ function showSizeIndicator(x, y, size) {
 }
 function updateSizeUI() {
   const isEraser = currentTool === 'eraser';
+  const _slMax = parseInt(sizeSlider.max, 10) || 50;
+  const _slMin = parseInt(sizeSlider.min, 10) || 1;
+  if (currentSize > _slMax) currentSize = _slMax;
+  if (currentSize < _slMin) currentSize = _slMin;
   sizeDisplay.textContent = currentSize;
   sizeDisplay.classList.toggle('eraser', isEraser);
   sizeSlider.value = currentSize;
