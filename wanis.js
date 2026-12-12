@@ -1134,8 +1134,16 @@ function setupColorPickers() {
   const pop = document.createElement('div');
   pop.style.cssText = 'position:fixed;z-index:600;display:none;padding:8px;background:var(--bg-panel);border:1px solid var(--border);border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.6);';
   const picker = document.createElement('hex-color-picker');
-  picker.style.cssText = 'display:block;width:200px;height:200px;';
+  /* patch: colorful layout */
+  picker.style.cssText = 'display:flex;flex-direction:column;gap:12px;width:200px;height:200px;';
   pop.appendChild(picker);
+/* patch: colorful part styles */
+  const pickerStyle = document.createElement('style');
+  pickerStyle.textContent =
+    'hex-color-picker::part(saturation){background-image:linear-gradient(to top,#000,transparent),linear-gradient(to right,#fff,rgba(255,255,255,0))}' +
+    'hex-color-picker::part(hue){flex:0 0 24px;margin:0;border-radius:6px;background:linear-gradient(to right,red 0,#ff0 17%,#0f0 33%,#0ff 50%,#00f 67%,#f0f 83%,red 100%)}';
+  document.head.appendChild(pickerStyle);
+
   document.body.appendChild(pop);
   let target = null, targetBtn = null;
   const close = () => { pop.style.display = 'none'; target = null; };
