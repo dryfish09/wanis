@@ -209,6 +209,11 @@ function strokeAddRaw(pos) {
 }
 
 
+// --- Bổ sung: click vào input share URL để chọn toàn bộ ---
+{
+  const sui = document.getElementById('shareUrlInput');
+  if (sui) sui.addEventListener('click', () => sui.select());
+}
 let projects = {};
 let projectOrder = [];
 let activeProjectId = null;
