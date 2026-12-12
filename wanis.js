@@ -1139,15 +1139,15 @@ function syncSwatches() {
 /* patch: own colour picker */
 function setupColorPickers() {
   const pop = document.createElement('div');
-  pop.style.cssText = 'position:fixed;z-index:600;display:none;box-sizing:border-box;width:220px;padding:10px;background:var(--bg-panel);border:1px solid var(--border);border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.6);';
+  pop.id = 'wanisColorPop';
+  pop.style.cssText = 'position:fixed;z-index:9999;display:none;box-sizing:border-box;width:220px;padding:10px;background:#161b22;border:1px solid #30363d;border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.6);';
   const sat = document.createElement('canvas');
   sat.width = 200; sat.height = 160;
   sat.style.cssText = 'display:block;width:200px;height:160px;border-radius:6px;cursor:crosshair;touch-action:none;';
   const hue = document.createElement('canvas');
   hue.width = 200; hue.height = 22;
   hue.style.cssText = 'display:block;width:200px;height:22px;margin-top:12px;border-radius:6px;cursor:pointer;touch-action:none;';
-  pop.appendChild(sat);
-  pop.appendChild(hue);
+  pop.appendChild(sat); pop.appendChild(hue);
   document.body.appendChild(pop);
 
   let H = 0, S = 1, V = 1, target = null, targetBtn = null;
@@ -1156,105 +1156,81 @@ function setupColorPickers() {
     return '#' + f(5) + f(3) + f(1);
   };
   const hexToHsv = (hex) => {
-    const r = parseInt(hex.slice(1, 3), 16) / 255, g = parseInt(hex.slice(3, 5), 16) / 255, b = parseInt(hex.slice(5, 7), 16) / 255;
-    const max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min;
+    if (!hex || !/^#[0-9a-f]{6}$/i.test(hex)) return { h: 0, s: 0, v: 0 };
+    const r = parseInt(hex.slice(1,3),16)/255, g = parseInt(hex.slice(3,5),16)/255, b = parseInt(hex.slice(5,7),16)/255;
+    const max = Math.max(r,g,b), min = Math.min(r,g,b), d = max-min;
     let h = 0;
-    if (d) {
-      if (max === r) h = 60 * (((g - b) / d) % 6);
-      else if (max === g) h = 60 * ((b - r) / d + 2);
-      else h = 60 * ((r - g) / d + 4);
-    }
-    if (h < 0) h += 360;
-    return { h, s: max ? d / max : 0, v: max };
+    if (d) { if (max===r) h=60*(((g-b)/d)%6); else if (max===g) h=60*((b-r)/d+2); else h=60*((r-g)/d+4); }
+    if (h<0) h+=360;
+    return { h, s: max?d/max:0, v: max };
   };
   const render = () => {
     const g = sat.getContext('2d');
-    g.fillStyle = `hsl(${H},100%,50%)`;
-    g.fillRect(0, 0, sat.width, sat.height);
-    const wg = g.createLinearGradient(0, 0, sat.width, 0);
-    wg.addColorStop(0, '#fff'); wg.addColorStop(1, 'rgba(255,255,255,0)');
-    g.fillStyle = wg; g.fillRect(0, 0, sat.width, sat.height);
-    const bg = g.createLinearGradient(0, 0, 0, sat.height);
-    bg.addColorStop(0, 'rgba(0,0,0,0)'); bg.addColorStop(1, '#000');
-    g.fillStyle = bg; g.fillRect(0, 0, sat.width, sat.height);
-    g.beginPath(); g.arc(S * sat.width, (1 - V) * sat.height, 6, 0, Math.PI * 2);
-    g.lineWidth = 2; g.strokeStyle = '#fff'; g.stroke();
-
+    g.fillStyle = 'hsl(' + H + ',100%,50%)'; g.fillRect(0,0,sat.width,sat.height);
+    let wg = g.createLinearGradient(0,0,sat.width,0); wg.addColorStop(0,'#fff'); wg.addColorStop(1,'rgba(255,255,255,0)');
+    g.fillStyle = wg; g.fillRect(0,0,sat.width,sat.height);
+    let bg = g.createLinearGradient(0,0,0,sat.height); bg.addColorStop(0,'rgba(0,0,0,0)'); bg.addColorStop(1,'#000');
+    g.fillStyle = bg; g.fillRect(0,0,sat.width,sat.height);
+    g.beginPath(); g.arc(S*sat.width,(1-V)*sat.height,6,0,Math.PI*2); g.lineWidth=2; g.strokeStyle='#fff'; g.stroke();
+    g.beginPath(); g.arc(S*sat.width,(1-V)*sat.height,7,0,Math.PI*2); g.lineWidth=1; g.strokeStyle='#000'; g.stroke();
     const hg = hue.getContext('2d');
-    const hgr = hg.createLinearGradient(0, 0, hue.width, 0);
-    for (let i = 0; i <= 6; i++) hgr.addColorStop(i / 6, `hsl(${i * 60},100%,50%)`);
-    hg.fillStyle = hgr; hg.fillRect(0, 0, hue.width, hue.height);
-    hg.fillStyle = '#fff'; hg.fillRect(H / 360 * hue.width - 2, 0, 4, hue.height);
+    let hgr = hg.createLinearGradient(0,0,hue.width,0);
+    for (let i=0;i<=6;i++) hgr.addColorStop(i/6,'hsl(' + (i*60) + ',100%,50%)');
+    hg.fillStyle = hgr; hg.fillRect(0,0,hue.width,hue.height);
+    hg.fillStyle='#fff'; hg.fillRect(H/360*hue.width-2,0,4,hue.height);
+    hg.strokeStyle='#000'; hg.strokeRect(H/360*hue.width-2,0,4,hue.height);
   };
   const emit = () => {
     if (!target) return;
-    target.value = hsvToHex(H, S, V);
-    target.dispatchEvent(new Event('input', { bubbles: true }));
-    target.dispatchEvent(new Event('change', { bubbles: true }));
-    syncSwatches();
+    target.value = hsvToHex(H,S,V);
+    target.dispatchEvent(new Event('input',{bubbles:true}));
+    target.dispatchEvent(new Event('change',{bubbles:true}));
+    if (typeof syncSwatches === 'function') syncSwatches();
     render();
   };
-  const relPos = (cv, ev) => {
-    const r = cv.getBoundingClientRect();
-    return { x: Math.max(0, Math.min(1, (ev.clientX - r.left) / r.width)), y: Math.max(0, Math.min(1, (ev.clientY - r.top) / r.height)) };
-  };
+  const relPos = (cv,ev) => { const r=cv.getBoundingClientRect(); return { x:Math.max(0,Math.min(1,(ev.clientX-r.left)/r.width)), y:Math.max(0,Math.min(1,(ev.clientY-r.top)/r.height)) }; };
   const drag = (cv, fn) => {
-    const release = (ev) => {
-      try { if (cv.hasPointerCapture(ev.pointerId)) cv.releasePointerCapture(ev.pointerId); } catch (_) {}
-    };
-    cv.addEventListener('pointerdown', (ev) => {
-      ev.preventDefault();
-      try { cv.setPointerCapture(ev.pointerId); } catch (_) {}
-      fn(ev);
-    });
-    cv.addEventListener('pointermove', (ev) => {
-      if (cv.hasPointerCapture(ev.pointerId)) fn(ev);
-    });
-    cv.addEventListener('pointerup', release);
-    cv.addEventListener('pointercancel', release);
-    cv.addEventListener('lostpointercapture', () => {});
+    let dragging = false;
+    cv.addEventListener('pointerdown', ev => { ev.preventDefault(); dragging = true; try{cv.setPointerCapture(ev.pointerId);}catch(_){} fn(ev); });
+    cv.addEventListener('pointermove', ev => { if (dragging) fn(ev); });
+    const stop = () => { dragging = false; };
+    cv.addEventListener('pointerup', stop); cv.addEventListener('pointercancel', stop); cv.addEventListener('lostpointercapture', stop);
   };
-  drag(sat, (ev) => { const p = relPos(sat, ev); S = p.x; V = 1 - p.y; emit(); });
-  drag(hue, (ev) => { const p = relPos(hue, ev); H = p.x * 360; emit(); });
-
-  const close = () => { pop.style.display = 'none'; target = null; };
-  document.addEventListener('pointerdown', (e) => {
-    if (pop.style.display !== 'none' && !pop.contains(e.target) && !(targetBtn && targetBtn.contains(e.target))) close();
-  }, true);
+  drag(sat, ev => { const p=relPos(sat,ev); S=p.x; V=1-p.y; emit(); });
+  drag(hue, ev => { const p=relPos(hue,ev); H=p.x*360; emit(); });
+  const close = () => { pop.style.display = 'none'; };
+  document.addEventListener('click', e => {
+    if (pop.style.display === 'none') return;
+    if (pop.contains(e.target)) return;
+    if (targetBtn && targetBtn.contains(e.target)) return;
+    close();
+  });
   const open = (input, btn) => {
+    if (!input || !btn) return;
     if (pop.style.display !== 'none' && target === input) { close(); return; }
     target = input; targetBtn = btn;
-    const c = hexToHsv(input.value || '#000000');
-    H = c.h; S = c.s; V = c.v;
-    render();
+    const c = hexToHsv(input.value || '#000000'); H=c.h; S=c.s; V=c.v;
+    pop.style.display = 'block';
     const r = btn.getBoundingClientRect();
-    const pw = 220, ph = 220;
+    const pw=220, ph=220;
     const vpW = (window.visualViewport && window.visualViewport.width) || window.innerWidth;
     const vpH = (window.visualViewport && window.visualViewport.height) || window.innerHeight;
-    const left = Math.max(8, Math.min(r.left, vpW - pw - 8));
+    const left = Math.max(8, Math.min(r.left, vpW-pw-8));
     let top = r.bottom + 8;
-    if (top + ph > vpH) top = Math.max(8, r.top - ph - 8);
-    pop.style.left = left + 'px';
-    pop.style.top = top + 'px';
-    pop.style.display = 'block';
-  };
-  const penSw = document.getElementById('penSwatch'), fillSw = document.getElementById('fillSwatch');
-  penSw.onclick = () => open(colorPicker, penSw);
-  fillSw.onclick = () => open(fillColorPicker, fillSw);
-  colorPicker.addEventListener('input', syncSwatches);
-  fillColorPicker.addEventListener('input', syncSwatches);
-  // Nếu giá trị bị đổi từ bên ngoài (recent-color, eyedropper…) trong khi
-  // bảng đang mở, đồng bộ lại H/S/V để con trỏ không lệch màu thực tế.
-  const syncIfOpen = (input) => {
-    if (pop.style.display === 'none' || target !== input) return;
-    const c = hexToHsv(input.value || '#000000');
-    H = c.h; S = c.s; V = c.v;
+    if (top+ph > vpH) top = Math.max(8, r.top-ph-8);
+    pop.style.left = left+'px'; pop.style.top = top+'px';
     render();
   };
-  colorPicker.addEventListener('input', () => syncIfOpen(colorPicker));
-  fillColorPicker.addEventListener('input', () => syncIfOpen(fillColorPicker));
-  syncSwatches();
+  const penSw = document.getElementById('penSwatch');
+  const fillSw = document.getElementById('fillSwatch');
+  if (penSw) penSw.addEventListener('click', e => { e.stopPropagation(); e.preventDefault(); open(colorPicker, penSw); });
+  if (fillSw) fillSw.addEventListener('click', e => { e.stopPropagation(); e.preventDefault(); open(fillColorPicker, fillSw); });
+  if (colorPicker) colorPicker.addEventListener('input', () => { if (typeof syncSwatches==='function') syncSwatches(); if (pop.style.display!=='none'&&target===colorPicker){const c=hexToHsv(colorPicker.value||'#000000');H=c.h;S=c.s;V=c.v;render();} });
+  if (fillColorPicker) fillColorPicker.addEventListener('input', () => { if (typeof syncSwatches==='function') syncSwatches(); if (pop.style.display!=='none'&&target===fillColorPicker){const c=hexToHsv(fillColorPicker.value||'#000000');H=c.h;S=c.s;V=c.v;render();} });
+  if (typeof syncSwatches === 'function') syncSwatches();
 }
+
+
 function renderRecentColors() {
   recentColorsEl.innerHTML = '';
   recentColors.forEach(hex => {
