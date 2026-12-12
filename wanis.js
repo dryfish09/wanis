@@ -1138,45 +1138,47 @@ function syncSwatches() {
 }
 /* patch: own colour picker */
 function setupColorPickers() {
-  // === Dùng color picker NATIVE của hệ thống ===
-  // Không vẽ canvas, không xử lý pointer, không thể lỗi "bấm không hiện".
   const penSw = document.getElementById('penSwatch');
   const fillSw = document.getElementById('fillSwatch');
-
-  // Bấm swatch Pen -> mở bảng màu hệ thống cho colorPicker
+  const openNativePicker = (input) => {
+    if (!input) return;
+    const cs = getComputedStyle(input);
+    const wasHidden = cs.display === 'none' || cs.visibility === 'hidden';
+    const savedCss = input.style.cssText;
+    if (wasHidden) {
+      input.style.cssText = 'position:fixed;left:0;top:0;width:1px;height:1px;opacity:0;border:0;padding:0;';
+    }
+    try { input.click(); }
+    catch (_) { try { input.focus(); input.click(); } catch (_) {} }
+    if (wasHidden) { setTimeout(() => { input.style.cssText = savedCss; }, 100); }
+  };
   if (penSw && colorPicker) {
-    penSw.addEventListener('click', (e) => {
-      e.stopPropagation();
-      e.preventDefault();
-      // Mở native color picker bằng cách "click" vào input ẩn
-      colorPicker.click();
-    });
+    penSw.addEventListener('click', (e) => { e.stopPropagation(); e.preventDefault(); openNativePicker(colorPicker); });
   }
-
-  // Bấm swatch Fill -> mở bảng màu hệ thống cho fillColorPicker
   if (fillSw && fillColorPicker) {
-    fillSw.addEventListener('click', (e) => {
-      e.stopPropagation();
-      e.preventDefault();
-      fillColorPicker.click();
-    });
+    fillSw.addEventListener('click', (e) => { e.stopPropagation(); e.preventDefault(); openNativePicker(fillColorPicker); });
   }
-
-  // Khi người dùng chọn màu -> cập nhật swatch
   if (colorPicker) {
     colorPicker.addEventListener('input', () => {
       if (typeof syncSwatches === 'function') syncSwatches();
+      currentColor = colorPicker.value;
+    });
+    colorPicker.addEventListener('change', () => {
+      if (typeof scheduleAddRecentColor === 'function') scheduleAddRecentColor(colorPicker.value);
     });
   }
   if (fillColorPicker) {
     fillColorPicker.addEventListener('input', () => {
       if (typeof syncSwatches === 'function') syncSwatches();
+      fillColor = fillColorPicker.value;
+    });
+    fillColorPicker.addEventListener('change', () => {
+      if (typeof scheduleAddRecentColor === 'function') scheduleAddRecentColor(fillColorPicker.value);
     });
   }
-
-  // Đồng bộ swatch ban đầu
   if (typeof syncSwatches === 'function') syncSwatches();
 }
+
 
 
 

@@ -53,12 +53,12 @@
     <button type="button" class="tool-btn" data-tool="fill" aria-pressed="false" data-tip="Fill|Bucket-fill a region|F"><span><i class="fa-solid fa-fill-drip" aria-hidden="true"></i></span><span class="label">Fill</span><span class="kbd-badge">F</span></button>
     <button type="button" class="tool-btn" data-tool="text" aria-pressed="false" data-tip="Text|Click empty space to add, drag text to move|T"><span><i class="fa-solid fa-font" aria-hidden="true"></i></span><span class="label">Text</span><span class="kbd-badge">T</span></button>
     <div class="color-pair">
-      <input type="color" id="colorPicker" class="color-picker" style="display:none" value="#000000" aria-label="Pen color" data-tip="Pen color|Used by pen, shapes, and text">
+      <input type="color" id="colorPicker" class="color-picker" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0;" value="#000000" aria-label="Pen color" data-tip="Pen color|Used by pen, shapes, and text">
       <button type="button" id="penSwatch" class="swatch" aria-label="Pen color" data-tip="Pen color|Tap to pick a colour"></button>
       <span>Pen</span>
     </div>
     <div class="color-pair">
-      <input type="color" id="fillColorPicker" class="color-picker" style="display:none" value="#ff6b6b" aria-label="Fill color" data-tip="Fill color|Used by bucket tool">
+      <input type="color" id="fillColorPicker" class="color-picker" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0;" value="#ff6b6b" aria-label="Fill color" data-tip="Fill color|Used by bucket tool">
       <button type="button" id="fillSwatch" class="swatch" aria-label="Fill color" data-tip="Fill color|Tap to pick a colour"></button>
       <span>Fill</span>
     </div>
