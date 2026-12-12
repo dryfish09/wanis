@@ -26,6 +26,7 @@
   <div class="logo-group">
     <div class="logo"><i class="fa-solid fa-clapperboard" style="color:var(--accent)" aria-hidden="true"></i> <span>WAnis</span><small>Web Animate Studio</small><span class="ver">r6</span></div>
     <div class="project-badge hidden" id="projectBadge">Untitled</div>
+    <div class="autosave-indicator" id="autosaveIndicator" title="Autosave"></div>
   </div>
   <div class="controls">
     <button id="projectsBtn" data-tip="Projects|Create, switch, rename, or delete projects"><i class="fa-solid fa-folder-open" aria-hidden="true"></i> Projects</button>
@@ -52,6 +53,7 @@
     <button type="button" class="tool-btn" data-tool="circle" aria-pressed="false" data-tip="Circle|Drag to draw an ellipse|C"><span><i class="fa-regular fa-circle" aria-hidden="true"></i></span><span class="label">Circle</span><span class="kbd-badge">C</span></button>
     <button type="button" class="tool-btn" data-tool="fill" aria-pressed="false" data-tip="Fill|Bucket-fill a region|F"><span><i class="fa-solid fa-fill-drip" aria-hidden="true"></i></span><span class="label">Fill</span><span class="kbd-badge">F</span></button>
     <button type="button" class="tool-btn" data-tool="text" aria-pressed="false" data-tip="Text|Click empty space to add, drag text to move|T"><span><i class="fa-solid fa-font" aria-hidden="true"></i></span><span class="label">Text</span><span class="kbd-badge">T</span></button>
+    <button type="button" class="tool-btn" data-tool="eyedropper" aria-pressed="false" data-tip="Eyedropper|Pick color from canvas|I"><span><i class="fa-solid fa-eye-dropper" aria-hidden="true"></i></span><span class="label">Pick</span><span class="kbd-badge">I</span></button>
     <div class="color-pair">
   <span style="position:relative;display:inline-block;width:44px;height:34px;flex-shrink:0;">
     <button type="button" id="penSwatch" class="swatch" style="position:absolute;inset:0;width:100%;height:100%;background:#000000;" aria-label="Pen color" data-tip="Pen color|Tap to pick a colour"></button>
@@ -87,11 +89,13 @@
       <button id="gridBtn" class="active" data-tip="Grid|Show alignment grid">Grid</button>
     </div>
     <div class="status" id="status">Frame 1/1</div>
+    <div class="coord-display" id="coordDisplay"></div>
     <div class="status-flash" id="statusFlash"></div>
     <div class="zoom-controls">
       <button id="zoomOutBtn" data-tip="Zoom out|Ctrl + scroll, or pinch with two fingers|-"><i class="fa-solid fa-magnifying-glass-minus" aria-hidden="true"></i></button>
       <button id="zoomResetBtn" data-tip="Fit|Fit the canvas to the screen|0">100%</button>
       <button id="zoomInBtn" data-tip="Zoom in|Ctrl + scroll, or pinch with two fingers|+"><i class="fa-solid fa-magnifying-glass-plus" aria-hidden="true"></i></button>
+      <button id="resetDefaultsBtn" data-tip="Reset|Reset brush size, smoothing, and zoom to defaults"><i class="fa-solid fa-arrow-rotate-left" aria-hidden="true"></i></button>
     </div>
   </div>
 </div>

@@ -238,15 +238,48 @@ function nameExists(name, exceptId) {
 const PROJ_KEY = id => STORAGE_KEY + ':p:' + id;
 const dirtyProjects = new Set();
 // Writes the small index plus only the projects that changed (not every project on every save).
+function setAutosaveState(state) {
+  const el = document.getElementById('autosaveIndicator');
+  if (!el) return;
+  el.classList.remove('saving', 'saved', 'error');
+  el.classList.add('show');
+  if (state === 'saving') {
+    el.textContent = '💾';
+    el.classList.add('saving');
+    el.title = 'Saving...';
+  } else if (state === 'saved') {
+    el.textContent = '✓';
+    el.classList.add('saved');
+    el.title = 'Saved';
+    setTimeout(() => { el.classList.remove('show'); }, 2000);
+  } else if (state === 'error') {
+    el.textContent = '⚠';
+    el.classList.add('error');
+    el.title = 'Save failed';
+  }
+}
+
 function persistAll() {
+  const hasDirty = dirtyProjects.size > 0;
+  if (hasDirty) setAutosaveState('saving');
   Storage.set(STORAGE_KEY, { v: 2, order: projectOrder, active: activeProjectId }).catch(() => {});
+  let anyError = false;
+  const promises = [];
   for (const id of dirtyProjects) {
     if (!projects[id]) continue;
-    Storage.set(PROJ_KEY(id), projects[id]).then(r => {
-      if (r === 'quota') toast('Storage is full — export something to free up space 💾', 4000);
-    }).catch(() => {});
+    promises.push(Storage.set(PROJ_KEY(id), projects[id]).then(r => {
+      if (r === 'quota') {
+        toast('Storage is full — export something to free up space 💾', 4000);
+        anyError = true;
+      }
+    }).catch(() => { anyError = true; }));
   }
   dirtyProjects.clear();
+  if (hasDirty) {
+    Promise.all(promises).then(() => {
+      setAutosaveState(anyError ? 'error' : 'saved');
+    }).catch(() => setAutosaveState('error'));
+  }
 }
 function saveCurrentProject() {
   if (!activeProjectId || !projects[activeProjectId]) return;
@@ -1898,6 +1931,41 @@ function startDraw(e) {
     return;
   }
 
+  if (currentTool === 'eyedropper') {
+    // Đọc pixel từ canvas đã composite (không phải raster gốc)
+    try {
+      const srcCanvas = (typeof renderCurrentFrame === 'function')
+        ? canvas   // canvas chính đang hiển thị frame đã render
+        : frames[currentFrame].getRaster();
+      const ctx2 = srcCanvas.getContext('2d', { willReadFrequently: true });
+      const px = Math.floor(pos.x), py = Math.floor(pos.y);
+      const d = ctx2.getImageData(px, py, 1, 1).data;
+      if (d[3] === 0) {
+        // pixel trong suốt -> thử raster gốc nếu có
+        const raster = frames[currentFrame].getRaster();
+        const rctx = raster.getContext('2d', { willReadFrequently: true });
+        const rd = rctx.getImageData(px, py, 1, 1).data;
+        if (rd[3] === 0) {
+          flashStatus('Transparent pixel');
+          isDrawing = false;
+          return;
+        }
+        d[0] = rd[0]; d[1] = rd[1]; d[2] = rd[2];
+      }
+      const hex = '#' + [d[0], d[1], d[2]].map(v => v.toString(16).padStart(2, '0')).join('');
+      currentColor = hex;
+      if (typeof colorPicker !== 'undefined' && colorPicker) colorPicker.value = hex;
+      if (typeof syncSwatches === 'function') syncSwatches();
+      if (typeof scheduleAddRecentColor === 'function') scheduleAddRecentColor(hex);
+      flashStatus('Picked ' + hex);
+    } catch (e) {
+      console.error('eyedropper failed', e);
+      flashStatus('Could not pick color');
+    }
+    isDrawing = false;
+    return;
+  }
+
   if (currentTool === 'pen' || currentTool === 'eraser') {
     const color = currentTool === 'eraser' ? '#ffffff' : currentColor;
     liveStroke = { type: currentTool, color, size: currentSize, points: [pos], tail: pos, straight: !!e.shiftKey };
@@ -2733,6 +2801,20 @@ canvas.addEventListener('wheel', (e) => {
   showSizeIndicator(e.clientX, e.clientY, currentSize);
 }, { passive: false });
 canvas.addEventListener('mousemove', (e) => {
+  const _coordEl = document.getElementById('coordDisplay');
+  if (_coordEl) {
+    const _p = getPos(e);
+    _coordEl.textContent = 'x: ' + Math.round(_p.x) + ', y: ' + Math.round(_p.y) + ' · size: ' + currentSize;
+    _coordEl.classList.add('show');
+  }
+});
+
+canvas.addEventListener('mouseleave', () => {
+  const _coordEl = document.getElementById('coordDisplay');
+  if (_coordEl) _coordEl.classList.remove('show');
+});
+
+canvas.addEventListener('mousemove', (e) => {
   if (isDrawing || draggingText || isPlaying) return;
   if (currentTool === 'text') {
     const pos = getPos(e);
@@ -2833,6 +2915,29 @@ document.getElementById('exportZipBtn').onclick = (e) => exportZIP(e.shiftKey);
 document.getElementById('exportGifBtn').onclick = (e) => exportGIF(e.shiftKey);
 document.getElementById('exportMp4Btn').onclick = (e) => exportMP4(e.shiftKey);
 document.getElementById('modalCloseBtn').onclick = closeModal;
+
+// Reset về mặc định — dùng defaults đã chụp lúc khởi tạo nếu có
+{
+  const resetBtn = document.getElementById('resetDefaultsBtn');
+  if (resetBtn) {
+    resetBtn.onclick = () => {
+      const d = (typeof APP_DEFAULTS !== 'undefined') ? APP_DEFAULTS : {
+        size: 8, penSize: 8, eraserSize: 15, smooth: 1, zoom: 1
+      };
+      currentSize = d.size;
+      penSize = d.penSize;
+      eraserSize = d.eraserSize;
+      smoothLevel = d.smooth;
+      zoomLevel = d.zoom;
+      if (typeof updateSmoothBtn === 'function') updateSmoothBtn();
+      if (typeof updateSizeUI === 'function') updateSizeUI();
+      if (typeof applyZoom === 'function') applyZoom();
+      if (typeof switchTool === 'function') switchTool('pen');
+      if (typeof flashStatus === 'function') flashStatus('Reset to defaults');
+      if (typeof markDirty === 'function') markDirty();
+    };
+  }
+}
 document.getElementById('modal').addEventListener('click', (e) => { if (e.target.id === 'modal') closeModal(); });
 playbackOverlay.onclick = () => { if (isPlaying) stop(); };
 
