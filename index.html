@@ -19,6 +19,38 @@
 <link href="https://fonts.googleapis.com/css2?family=Shantell+Sans:wght@400;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="wanis.css">
 <style>.swatch{width:44px;height:34px;padding:0;border:1px solid var(--border);border-radius:6px;cursor:pointer;background:#000;}</style>
+<style id="wanisTourStyle">
+.tour-overlay { position: fixed; inset: 0; z-index: 1000000; }
+.tour-backdrop { position: absolute; inset: 0; background: rgba(0,0,0,0.65); pointer-events: all; }
+.tour-highlight {
+  position: absolute; border: 3px solid #58a6ff; border-radius: 8px;
+  box-shadow: 0 0 0 4px rgba(88,166,255,0.3), 0 0 20px rgba(88,166,255,0.5);
+  transition: all 0.3s ease; pointer-events: none; z-index: 1000002;
+  box-sizing: border-box;
+}
+.tour-tooltip {
+  position: fixed; background: #161b22; border: 1px solid #30363d;
+  border-radius: 12px; padding: 16px 20px; max-width: 320px;
+  box-shadow: 0 12px 32px rgba(0,0,0,0.7); z-index: 1000003;
+  color: #c9d1d9; font-size: 14px; line-height: 1.5;
+  box-sizing: border-box;
+}
+.tour-tooltip h3 { margin: 0 0 8px 0; color: #fff; font-size: 17px; }
+.tour-tooltip p { margin: 0 0 16px 0; color: #8b949e; }
+.tour-step { font-size: 11px; color: #58a6ff; font-weight: 600; margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.5px; }
+.tour-actions { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+.tour-nav { display: flex; gap: 8px; }
+.tour-skip, .tour-prev, .tour-next {
+  padding: 6px 14px; border-radius: 6px; border: 1px solid #30363d;
+  background: #21262d; color: #c9d1d9; cursor: pointer; font-size: 13px;
+  font-weight: 500; transition: all 0.15s;
+}
+.tour-skip { color: #8b949e; font-size: 12px; }
+.tour-next { background: #238636; border-color: #238636; color: #fff; }
+@media (max-width: 600px) {
+  .tour-tooltip { max-width: calc(100vw - 24px); padding: 12px 14px; font-size: 13px; }
+}
+</style>
 </head>
 <body>
 
@@ -262,30 +294,7 @@
 <script type="module" src="wanis.js"></script>
 
 
-<div class="tour-overlay" id="tourOverlay" style="display:none;">
-  <div class="tour-backdrop" id="tourBackdrop"></div>
-  <svg class="tour-arrow" id="tourArrow" style="position:absolute;pointer-events:none;display:none;z-index:1000001;">
-    <defs>
-      <marker id="tourArrowHead" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
-        <path d="M0,0 L0,6 L9,3 z" fill="#58a6ff"/>
-      </marker>
-    </defs>
-    <line id="tourArrowLine" x1="0" y1="0" x2="0" y2="0" stroke="#58a6ff" stroke-width="3" stroke-dasharray="8,4" marker-end="url(#tourArrowHead)"/>
-  </svg>
-  <div class="tour-highlight" id="tourHighlight" style="display:none;"></div>
-  <div class="tour-tooltip" id="tourTooltip" style="display:none;">
-    <div class="tour-step" id="tourStep"></div>
-    <h3 id="tourTitle"></h3>
-    <p id="tourBody"></p>
-    <div class="tour-actions">
-      <button type="button" id="tourSkip" class="tour-skip">Skip tour</button>
-      <div class="tour-nav">
-        <button type="button" id="tourPrev" class="tour-prev">← Back</button>
-        <button type="button" id="tourNext" class="tour-next success">Next →</button>
-      </div>
-    </div>
-  </div>
-</div>
+
 <style>
 .tour-overlay { position: fixed; inset: 0; z-index: 1000000; }
 .tour-backdrop { position: absolute; inset: 0; background: rgba(0,0,0,0.65); pointer-events: all; }
@@ -321,133 +330,201 @@
 }
 </style>
 
-<script>
+<div class="tour-overlay" id="tourOverlay" style="display:none;">
+  <div class="tour-backdrop" id="tourBackdrop"></div>
+  <svg id="tourArrow" style="position:absolute;pointer-events:none;display:none;z-index:1000001;width:100%;height:100%;left:0;top:0;overflow:visible;">
+    <defs>
+      <marker id="tourArrowHead" markerWidth="10" markerHeight="10" refX="9" refY="3" orient="auto" markerUnits="strokeWidth">
+        <path d="M0,0 L0,6 L9,3 z" fill="#58a6ff"/>
+      </marker>
+    </defs>
+    <line id="tourArrowLine" x1="0" y1="0" x2="0" y2="0" stroke="#58a6ff" stroke-width="3" stroke-linecap="round" marker-end="url(#tourArrowHead)"/>
+  </svg>
+  <div class="tour-highlight" id="tourHighlight" style="display:none;"></div>
+  <div class="tour-tooltip" id="tourTooltip" style="display:none;">
+    <div class="tour-step" id="tourStep"></div>
+    <h3 id="tourTitle"></h3>
+    <p id="tourBody"></p>
+    <div class="tour-actions">
+      <button type="button" id="tourSkip" class="tour-skip">Skip tour</button>
+      <div class="tour-nav">
+        <button type="button" id="tourPrev" class="tour-prev">&#8592; Back</button>
+        <button type="button" id="tourNext" class="tour-next">Next &#8594;</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script id="wanisTourScript">
 (function() {
-  if (window.__wanisTourReady) return;
+  if (window.__wanisTourV2) return;
+  window.__wanisTourV2 = true;
   window.__wanisTourReady = true;
 
   var TOUR_STEPS = [
-    { target: null, title: "Chao mung den WAnis!", body: "Hay cung di qua cac tinh nang chinh trong 30 giay. Ban co the bam Skip bat cu luc nao." },
-    { target: ".toolbar", title: "Thanh cong cu", body: "Day la noi ban chon cong cu: But, Tay, Duong thang, Hinh chu nhat, Hinh tron, To mau, Chu, va Eyedropper." },
-    { target: '[data-tool="pen"]', title: "But ve", body: "Bam vao day de ve tu do. Phim tat: B" },
-    { target: '[data-tool="eraser"]', title: "Tay xoa", body: "Bam vao day de xoa net. Phim tat: E" },
-    { target: "#penSwatch", title: "Mau but", body: "Bam de chon mau. Bang mau he thong se hien ra." },
-    { target: "#fillSwatch", title: "Mau to", body: "Bam de chon mau cho cong cu to mau (Fill)." },
-    { target: "#smoothBtn", title: "Do muot", body: "Bam de doi do muot cua net ve: Off / Low / Med / High." },
-    { target: "#sizeSlider", title: "Kich thuoc co", body: "Keo de thay doi do day cua net. Hoac lan chuot tren canvas." },
-    { target: "#canvas", title: "Vung ve", body: "Day la noi ban ve. Dung 2 ngon de zoom, 1 ngon de ve." },
-    { target: "#framesContainer", title: "Timeline", body: "Moi o vuong la 1 frame. Bam vao de chon, bam + de them frame moi." },
-    { target: "#addFrameBtn", title: "Them frame", body: "Bam de them frame trong moi sau frame hien tai." },
-    { target: "#playBtn", title: "Play", body: "Bam de xem animation. Phim tat: Space" },
-    { target: "#exportGifBtn", title: "Xuat GIF", body: "Bam de xuat animation thanh GIF. Shift+click de tai ngay." },
-    { target: "#shareBtn", title: "Chia se", body: "Bam de lay link chia se - ai co link deu mo duoc." },
-    { target: null, title: "Xong roi!", body: "Ban da san sang! Hay bat dau ve. Bam Skip se khong hien lai tour nay." }
+    { target: null, title: "Welcome to WAnis!", body: "Let's walk through the main features in 30 seconds. You can skip anytime." },
+    { target: ".toolbar", title: "Toolbar", body: "Pick your tool here: Pen, Eraser, Line, Rectangle, Circle, Fill, Text, and Eyedropper." },
+    { target: '[data-tool="pen"]', title: "Pen", body: "Draw freehand on the canvas. Shortcut: B" },
+    { target: '[data-tool="eraser"]', title: "Eraser", body: "Paint to erase strokes. Shortcut: E" },
+    { target: "#penSwatch", title: "Pen color", body: "Tap to pick the pen color. The system color picker opens." },
+    { target: "#fillSwatch", title: "Fill color", body: "Tap to pick the color used by the Fill tool." },
+    { target: "#smoothBtn", title: "Smoothing", body: "Cycle stroke smoothing: Off / Low / Med / High." },
+    { target: "#sizeSlider", title: "Brush size", body: "Drag to change stroke thickness. Mouse wheel on canvas also works." },
+    { target: "#canvas", title: "Canvas", body: "Draw here. Two fingers to zoom, one finger to draw." },
+    { target: "#framesContainer", title: "Timeline", body: "Each square is a frame. Tap to select, tap + to add a new one." },
+    { target: "#addFrameBtn", title: "Add frame", body: "Insert a blank frame after the current one." },
+    { target: "#playBtn", title: "Play", body: "Preview your animation. Shortcut: Space" },
+    { target: "#exportGifBtn", title: "Export GIF", body: "Save as animated GIF. Shift+click for instant download." },
+    { target: "#shareBtn", title: "Share", body: "Get a link anyone can open to import your project." },
+    { target: null, title: "All set!", body: "You're ready to go! Tap Skip to never see this tour again." }
   ];
 
   var currentStep = -1;
   var active = false;
+
+  function $(id) { return document.getElementById(id); }
+  function clamp(v, lo, hi) { return Math.max(lo, Math.min(v, hi)); }
 
   function showStep(step) {
     if (step < 0) step = 0;
     if (step >= TOUR_STEPS.length) { end(); return; }
     currentStep = step;
     var s = TOUR_STEPS[step];
-    var overlay = document.getElementById("tourOverlay");
-    var tooltip = document.getElementById("tourTooltip");
-    var highlight = document.getElementById("tourHighlight");
-    var arrow = document.getElementById("tourArrow");
-    var arrowLine = document.getElementById("tourArrowLine");
-    var stepEl = document.getElementById("tourStep");
-    var titleEl = document.getElementById("tourTitle");
-    var bodyEl = document.getElementById("tourBody");
-    var prevBtn = document.getElementById("tourPrev");
-    var nextBtn = document.getElementById("tourNext");
+    var overlay = $("tourOverlay"), tooltip = $("tourTooltip"), highlight = $("tourHighlight");
+    var arrow = $("tourArrow"), arrowLine = $("tourArrowLine");
+    var stepEl = $("tourStep"), titleEl = $("tourTitle"), bodyEl = $("tourBody");
+    var prevBtn = $("tourPrev"), nextBtn = $("tourNext");
     if (!overlay || !tooltip) { console.warn("Tour overlay missing"); return; }
+
     overlay.style.display = "block";
     tooltip.style.display = "block";
-    stepEl.textContent = "Buoc " + (step + 1) + " / " + TOUR_STEPS.length;
+    stepEl.textContent = "Step " + (step + 1) + " / " + TOUR_STEPS.length;
     titleEl.textContent = s.title;
     bodyEl.textContent = s.body;
     prevBtn.style.display = step === 0 ? "none" : "inline-block";
-    nextBtn.textContent = step === TOUR_STEPS.length - 1 ? "Bat dau ve!" : "Next";
+    nextBtn.textContent = step === TOUR_STEPS.length - 1 ? "Start drawing!" : "Next";
+
+    // Viewport bounds (visualViewport khi co ban phim / thanh dia chi dong)
+    var vpTop = 0, vpLeft = 0, vpW = window.innerWidth, vpH = window.innerHeight;
+    if (window.visualViewport) {
+      vpTop = window.visualViewport.offsetTop;
+      vpLeft = window.visualViewport.offsetLeft;
+      vpW = window.visualViewport.width;
+      vpH = window.visualViewport.height;
+    }
+    var margin = 10;
+
+    // Reset de measure
+    tooltip.style.left = "0px";
+    tooltip.style.top = "0px";
+    tooltip.style.maxWidth = "320px";
+    var tw = tooltip.offsetWidth;
+    var th = tooltip.offsetHeight;
+    var maxTW = Math.min(320, vpW - margin * 2);
+    if (tw > maxTW) {
+      tooltip.style.maxWidth = maxTW + "px";
+      tw = tooltip.offsetWidth;
+      th = tooltip.offsetHeight;
+    }
+
     var targetEl = s.target ? document.querySelector(s.target) : null;
-    var vw = window.innerWidth, vh = window.innerHeight;
-    if (targetEl && targetEl.getBoundingClientRect) {
-      var r = targetEl.getBoundingClientRect();
-      highlight.style.display = "block";
-      highlight.style.left = (r.left - 4) + "px";
-      highlight.style.top = (r.top - 4) + "px";
-      highlight.style.width = (r.width + 8) + "px";
-      highlight.style.height = (r.height + 8) + "px";
-      var tw = 320, th = tooltip.offsetHeight || 180;
-      var tipLeft, tipTop, ax1, ay1, ax2, ay2;
-      if (r.bottom + th + 40 < vh) {
-        tipTop = r.bottom + 40;
-        tipLeft = Math.max(10, Math.min(r.left + r.width/2 - tw/2, vw - tw - 10));
-        ax1 = r.left + r.width/2; ay1 = r.bottom + 4; ax2 = tipLeft + tw/2; ay2 = tipTop - 4;
-      } else if (r.top - th - 40 > 0) {
-        tipTop = r.top - th - 40;
-        tipLeft = Math.max(10, Math.min(r.left + r.width/2 - tw/2, vw - tw - 10));
-        ax1 = r.left + r.width/2; ay1 = r.top - 4; ax2 = tipLeft + tw/2; ay2 = tipTop + th + 4;
-      } else if (r.right + tw + 40 < vw) {
-        tipLeft = r.right + 40;
-        tipTop = Math.max(10, Math.min(r.top, vh - th - 10));
-        ax1 = r.right + 4; ay1 = r.top + r.height/2; ax2 = tipLeft - 4; ay2 = tipTop + th/2;
-      } else {
-        tipLeft = Math.max(10, r.left - tw - 40);
-        tipTop = Math.max(10, Math.min(r.top, vh - th - 10));
-        ax1 = r.left - 4; ay1 = r.top + r.height/2; ax2 = tipLeft + tw + 4; ay2 = tipTop + th/2;
-      }
-      tooltip.style.left = tipLeft + "px";
-      tooltip.style.top = tipTop + "px";
-      arrow.style.display = "block";
-      arrow.style.width = "100%"; arrow.style.height = "100%";
-      arrow.style.left = "0"; arrow.style.top = "0";
-      arrowLine.setAttribute("x1", ax1); arrowLine.setAttribute("y1", ay1);
-      arrowLine.setAttribute("x2", ax2); arrowLine.setAttribute("y2", ay2);
-    } else {
+
+    if (!targetEl || !targetEl.getBoundingClientRect) {
       highlight.style.display = "none";
       arrow.style.display = "none";
-      tooltip.style.left = Math.max(10, (vw - 320) / 2) + "px";
-      tooltip.style.top = Math.max(10, (vh - 200) / 2) + "px";
+      var ctl = clamp(vpLeft + (vpW - tw) / 2, vpLeft + margin, vpLeft + vpW - tw - margin);
+      var ctt = clamp(vpTop + (vpH - th) / 2, vpTop + margin, vpTop + vpH - th - margin);
+      tooltip.style.left = ctl + "px";
+      tooltip.style.top = ctt + "px";
+      return;
     }
+
+    var r = targetEl.getBoundingClientRect();
+    highlight.style.display = "block";
+    highlight.style.left = (r.left - 4) + "px";
+    highlight.style.top = (r.top - 4) + "px";
+    highlight.style.width = Math.max(0, r.width + 8) + "px";
+    highlight.style.height = Math.max(0, r.height + 8) + "px";
+
+    var tl, tt, ax1, ay1, ax2, ay2;
+    var gap = 36;
+
+    // 4 huong fallback + clamp
+    if (r.bottom + gap + th + margin <= vpTop + vpH) {
+      // below
+      tt = r.bottom + gap;
+      tl = clamp(r.left + r.width / 2 - tw / 2, vpLeft + margin, vpLeft + vpW - tw - margin);
+      ax1 = r.left + r.width / 2; ay1 = r.bottom + 4;
+      ax2 = clamp(ax1, tl + 8, tl + tw - 8); ay2 = tt - 6;
+    } else if (r.top - gap - th - margin >= vpTop) {
+      // above
+      tt = r.top - gap - th;
+      tl = clamp(r.left + r.width / 2 - tw / 2, vpLeft + margin, vpLeft + vpW - tw - margin);
+      ax1 = r.left + r.width / 2; ay1 = r.top - 4;
+      ax2 = clamp(ax1, tl + 8, tl + tw - 8); ay2 = tt + th + 6;
+    } else if (r.right + gap + tw + margin <= vpLeft + vpW) {
+      // right
+      tl = r.right + gap;
+      tt = clamp(r.top + r.height / 2 - th / 2, vpTop + margin, vpTop + vpH - th - margin);
+      ax1 = r.right + 4; ay1 = r.top + r.height / 2;
+      ax2 = tl - 6; ay2 = clamp(ay1, tt + 8, tt + th - 8);
+    } else if (r.left - gap - tw - margin >= vpLeft) {
+      // left
+      tl = r.left - gap - tw;
+      tt = clamp(r.top + r.height / 2 - th / 2, vpTop + margin, vpTop + vpH - th - margin);
+      ax1 = r.left - 4; ay1 = r.top + r.height / 2;
+      ax2 = tl + tw + 6; ay2 = clamp(ay1, tt + 8, tt + th - 8);
+    } else {
+      // fallback center
+      highlight.style.display = "none";
+      arrow.style.display = "none";
+      var ftl = clamp(vpLeft + (vpW - tw) / 2, vpLeft + margin, vpLeft + vpW - tw - margin);
+      var ftt = clamp(vpTop + (vpH - th) / 2, vpTop + margin, vpTop + vpH - th - margin);
+      tooltip.style.left = ftl + "px";
+      tooltip.style.top = ftt + "px";
+      return;
+    }
+
+    // Final safety clamp
+    tl = clamp(tl, vpLeft + margin, Math.max(vpLeft + margin, vpLeft + vpW - tw - margin));
+    tt = clamp(tt, vpTop + margin, Math.max(vpTop + margin, vpTop + vpH - th - margin));
+
+    tooltip.style.left = tl + "px";
+    tooltip.style.top = tt + "px";
+    arrow.style.display = "block";
+    arrowLine.setAttribute("x1", ax1); arrowLine.setAttribute("y1", ay1);
+    arrowLine.setAttribute("x2", ax2); arrowLine.setAttribute("y2", ay2);
   }
 
   function start(force) {
-    var urlForce = new URLSearchParams(location.search).get("tour");
-    var shouldForce = force || urlForce === "1" || urlForce === "replay";
-    if (!shouldForce && localStorage.getItem("wanis_tour_completed") === "1") return;
+    var uf = new URLSearchParams(location.search).get("tour");
+    var sf = force || uf === "1" || uf === "replay";
+    if (!sf && localStorage.getItem("wanis_tour_completed") === "1") return;
     active = true;
     currentStep = -1;
     showStep(0);
-    if (urlForce) {
+    if (uf) {
       try {
         var u = new URL(location.href);
         u.searchParams.delete("tour");
         history.replaceState(null, "", u.pathname + u.search + u.hash);
-      } catch (_) {}
+      } catch (e) {}
     }
   }
-
   function end() {
     active = false;
-    var overlay = document.getElementById("tourOverlay");
-    if (overlay) overlay.style.display = "none";
-    localStorage.setItem("wanis_tour_completed", "1");
+    var ov = $("tourOverlay");
+    if (ov) ov.style.display = "none";
+    try { localStorage.setItem("wanis_tour_completed", "1"); } catch (e) {}
   }
-
   function next() {
     if (currentStep >= TOUR_STEPS.length - 1) { end(); return; }
     showStep(currentStep + 1);
   }
-
-  function prev() {
-    if (currentStep > 0) showStep(currentStep - 1);
-  }
-
+  function prev() { if (currentStep > 0) showStep(currentStep - 1); }
   function replay() {
-    localStorage.removeItem("wanis_tour_completed");
-    var pm = document.getElementById("projectsModal");
+    try { localStorage.removeItem("wanis_tour_completed"); } catch (e) {}
+    var pm = $("projectsModal");
     if (pm) pm.classList.remove("show");
     setTimeout(function() { start(true); }, 300);
   }
@@ -459,15 +536,19 @@
   window.__wanisTourPrev = prev;
 
   function setup() {
-    var skip = document.getElementById("tourSkip");
-    var nx = document.getElementById("tourNext");
-    var pv = document.getElementById("tourPrev");
-    var rp = document.getElementById("replayTourBtn");
-    if (skip) skip.onclick = end;
+    var sk = $("tourSkip"), nx = $("tourNext"), pv = $("tourPrev"), rp = $("replayTourBtn");
+    if (sk) sk.onclick = end;
     if (nx) nx.onclick = next;
     if (pv) pv.onclick = prev;
     if (rp) rp.onclick = replay;
     window.addEventListener("resize", function() { if (active) showStep(currentStep); });
+    window.addEventListener("orientationchange", function() {
+      if (active) setTimeout(function() { showStep(currentStep); }, 200);
+    });
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener("resize", function() { if (active) showStep(currentStep); });
+      window.visualViewport.addEventListener("scroll", function() { if (active) showStep(currentStep); });
+    }
   }
 
   function boot() {
