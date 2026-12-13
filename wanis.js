@@ -102,7 +102,7 @@ const Storage = (() => {
 })();
 
 const canvas = document.getElementById('canvas');
-const ctx = canvas.getContext('2d');
+const ctx = canvas.getContext('2d', { alpha: false, desynchronized: true }); /* patch: fast canvas context */
 const onionCanvas = document.getElementById('onionCanvas');
 const onionCtx = onionCanvas.getContext('2d');
 const gridCanvas = document.getElementById('gridCanvas');
