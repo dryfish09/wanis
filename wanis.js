@@ -133,10 +133,10 @@ let zoomLevel = 1, fitW = 0, fitH = 0;
 const ZOOM_MIN = 0.5, ZOOM_MAX = 6;
 // Stroke smoothing levels: how many recent points are averaged, and the minimum step between points.
 const STROKE_LEVELS = [
-  { name: 'Off', window: 1, dist: 0.4 },
-  { name: 'Low', window: 3, dist: 0.6 },
-  { name: 'Med', window: 6, dist: 0.8 },
-  { name: 'High', window: 10, dist: 1.2 }
+  { name: 'Off',  window: 1,  dist: 0.4, pfSmooth: 0.0,  pfStreamline: 0.0  },
+  { name: 'Low',  window: 3,  dist: 0.6, pfSmooth: 0.5,  pfStreamline: 0.5  },
+  { name: 'Med',  window: 6,  dist: 0.8, pfSmooth: 0.75, pfStreamline: 0.75 },
+  { name: 'High', window: 10, dist: 1.2, pfSmooth: 0.95, pfStreamline: 0.95 }
 ];
 let smoothLevel = 1;
 
@@ -174,8 +174,10 @@ function cycleSmooth() {
 /* patch: perfect-freehand */
 // perfect-freehand is loaded at startup; until then (or if it fails) the plain curve drawing is used.
 let pfGetStroke = null;
-function fillPenOutline(c, pts, size, color) {
-  const o = pfGetStroke(pts.map(p => [p.x, p.y, 0.5]), { size, thinning: 0.5, smoothing: 0.5, streamline: 0.5 });
+function fillPenOutline(c, pts, size, color, pfSmooth, pfStreamline) {
+  const s = (pfSmooth == null) ? 0.5 : pfSmooth;
+  const st = (pfStreamline == null) ? 0.5 : pfStreamline;
+  const o = pfGetStroke(pts.map(p => [p.x, p.y, 0.5]), { size, thinning: 0.5, smoothing: s, streamline: st });
   if (!o || o.length < 3) return;
   c.beginPath();
   c.moveTo(o[0][0], o[0][1]);
@@ -327,7 +329,8 @@ function compactCommand(cmd) {
     case 'eraser': {
       const flat = [];
       for (const p of simplifyPts(cmd.points, 0.8)) flat.push(Math.round(p.x), Math.round(p.y));
-      return [cmd.type === 'pen' ? 'p' : 'e', cmd.color, Math.round(cmd.size), flat];
+      return [cmd.type === 'pen' ? 'p' : 'e', cmd.color, Math.round(cmd.size), flat,
+              cmd.smoothLevel != null ? cmd.smoothLevel : 1];
     }
     case 'line':
       return ['l', cmd.color, Math.round(cmd.size), Math.round(cmd.x1), Math.round(cmd.y1), Math.round(cmd.x2), Math.round(cmd.y2)];
@@ -350,7 +353,8 @@ function expandCommand(arr) {
       const pts = [];
       const flat = arr[3] || [];
       for (let i = 0; i < flat.length; i += 2) pts.push({ x: flat[i], y: flat[i+1] });
-      return { type: arr[0] === 'p' ? 'pen' : 'eraser', color: arr[1], size: arr[2], points: pts };
+      const sLvl = (typeof arr[4] === 'number' && arr[4] >= 0 && arr[4] < 4) ? arr[4] : 1;
+      return { type: arr[0] === 'p' ? 'pen' : 'eraser', color: arr[1], size: arr[2], points: pts, smoothLevel: sLvl };
     }
     case 'l': return { type: 'line', color: arr[1], size: arr[2], x1: arr[3], y1: arr[4], x2: arr[5], y2: arr[6] };
     case 'r': return { type: 'rect', color: arr[1], size: arr[2], x1: arr[3], y1: arr[4], x2: arr[5], y2: arr[6] };
@@ -701,6 +705,9 @@ function sanitizeCommand(c) {
   if (c.type === 'pen' || c.type === 'eraser') {
     if (!Array.isArray(c.points)) return null;
     o.points = c.points.slice(0, 50000).map(p => ({ x: n(p && p.x), y: n(p && p.y) }));
+    if (typeof c.smoothLevel === 'number' && c.smoothLevel >= 0 && c.smoothLevel <= 3) {
+      o.smoothLevel = Math.floor(c.smoothLevel);
+    }
   } else if (c.type === 'fill') {
     o.x = n(c.x); o.y = n(c.y);
   } else if (c.type === 'text') {
@@ -1475,7 +1482,11 @@ function applyCommand(cmd, c) {
     case 'eraser': {
       const pts = cmd.points;
       if (!pts || pts.length === 0) break;
-      if (pts.length > 1 && pfGetStroke) { fillPenOutline(c, pts, cmd.size, cmd.color); break; }
+      if (pts.length > 1 && pfGetStroke) {
+        const lvl = STROKE_LEVELS[cmd.smoothLevel != null ? cmd.smoothLevel : 1] || STROKE_LEVELS[1];
+        fillPenOutline(c, pts, cmd.size, cmd.color, lvl.pfSmooth, lvl.pfStreamline);
+        break;
+      }
       if (pts.length === 1) {
         c.beginPath();
         c.arc(pts[0].x, pts[0].y, cmd.size/2, 0, Math.PI*2);
@@ -1968,7 +1979,7 @@ function startDraw(e) {
 
   if (currentTool === 'pen' || currentTool === 'eraser') {
     const color = currentTool === 'eraser' ? '#ffffff' : currentColor;
-    liveStroke = { type: currentTool, color, size: currentSize, points: [pos], tail: pos, straight: !!e.shiftKey };
+    liveStroke = { type: currentTool, color, size: currentSize, points: [pos], tail: pos, straight: !!e.shiftKey, smoothLevel: smoothLevel };
     smoothBuffer = [pos];
     lastRawPos = null;
     ctx.fillStyle = color;
