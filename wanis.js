@@ -3644,3 +3644,6 @@ function setupTour() {
     try { tourStart(); } catch (e) { console.warn('Tour failed', e); }
   }, 1500);
 }
+
+
+try { setupTour(); } catch (e) { console.warn('Tour init failed', e); }
