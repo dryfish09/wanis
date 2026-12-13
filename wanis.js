@@ -2132,7 +2132,11 @@ function addFrame() {
   scrollFrameIntoView(currentFrame);
 }
 function doDeleteFrame(index) {
-  trash.push({ frame: cloneFrame(frames[index]), index: index });
+  const frame = frames[index];
+  const hadContent = frame && frame.commands && frame.commands.length > 0;
+  if (hadContent) {
+    trash.push({ frame: cloneFrame(frame), index: index });
+  }
   dropRaster(frames.splice(index, 1)[0]);
   undoStack.splice(index, 1);
   redoStack.splice(index, 1);
@@ -2140,6 +2144,7 @@ function doDeleteFrame(index) {
   else if (currentFrame >= frames.length) currentFrame = frames.length - 1;
   rebuildThumbnails(); renderCurrentFrame(); updateStatus();
   updateTrashButton(); scrollFrameIntoView(currentFrame);
+  flashStatus(hadContent ? 'Moved to trash (session only) ♻' : 'Empty frame removed 🫧');
 }
 function deleteFrame(index) {
   if (frames.length === 1) { toast('You need at least one frame 🐎', 3000); return; }
@@ -2150,11 +2155,10 @@ function deleteFrame(index) {
       () => doDeleteFrame(index), 'Delete it');
   } else {
     doDeleteFrame(index);
-    flashStatus('Empty frame poofed 🫧');
   }
 }
 function restoreFrame() {
-  if (trash.length === 0) { toast('Trash is empty ✨', 2500); return; }
+  if (trash.length === 0) { toast('Trash is empty (not saved from previous session) ✨', 2800); return; }
   const entry = trash.pop();
   const insertIdx = Math.min(entry.index, frames.length);
   frames.splice(insertIdx, 0, entry.frame);
@@ -2166,10 +2170,10 @@ function restoreFrame() {
 }
 function copyFrame() {
   clipboardFrame = cloneFrame(frames[currentFrame]);
-  toast('Frame copied! 📋', 2000);
+  toast('Frame copied! (session only — not saved after reload) 📋', 2800);
 }
 function pasteFrame() {
-  if (!clipboardFrame) { toast('Clipboard is empty 📋', 2500); return; }
+  if (!clipboardFrame) { toast('Clipboard is empty (not saved from previous session) 📋', 2800); return; }
   frames.splice(currentFrame + 1, 0, cloneFrame(clipboardFrame));
   undoStack.splice(currentFrame + 1, 0, []);
   redoStack.splice(currentFrame + 1, 0, []);
