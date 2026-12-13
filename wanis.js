@@ -174,10 +174,19 @@ function cycleSmooth() {
 /* patch: perfect-freehand */
 // perfect-freehand is loaded at startup; until then (or if it fails) the plain curve drawing is used.
 let pfGetStroke = null;
-function fillPenOutline(c, pts, size, color, pfSmooth, pfStreamline) {
-  const s = (pfSmooth == null) ? 0.3 : pfSmooth;
-  const st = (pfStreamline == null) ? 0.3 : pfStreamline;
-  const o = pfGetStroke(pts.map(p => [p.x, p.y, 0.5]), { size, thinning: 0.5, smoothing: s, streamline: st });
+function fillPenOutline(c, pts, size, color, pfSmooth, pfStreamline, cmd) {
+  let o;
+  if (cmd && cmd._outline) {
+    o = cmd._outline;
+  } else {
+    const s = (pfSmooth == null) ? 0.3 : pfSmooth;
+    const st = (pfStreamline == null) ? 0.3 : pfStreamline;
+    o = pfGetStroke(pts.map(p => [p.x, p.y, 0.5]), { size, thinning: 0.5, smoothing: s, streamline: st });
+    // Chi cache neu khong phai la liveStroke dang ve
+    if (cmd && cmd !== liveStroke && o && o.length > 2) {
+      cmd._outline = o;
+    }
+  }
   if (!o || o.length < 3) return;
   c.beginPath();
   c.moveTo(o[0][0], o[0][1]);
@@ -200,20 +209,38 @@ function renderLiveStroke() {
   if (pts.length > 1 && pfGetStroke) {
     const lvl = STROKE_LEVELS[liveStroke.smoothLevel != null ? liveStroke.smoothLevel : 1] || STROKE_LEVELS[1];
     // KHONG cache khi dang ve - points van dang thay doi
-    fillPenOutline(ctx, pts, liveStroke.size, liveStroke.color, lvl.pfSmooth, lvl.pfStreamline);
+    fillPenOutline(ctx, pts, liveStroke.size, liveStroke.color, lvl.pfSmooth, lvl.pfStreamline, null);
   } else {
     applyCommand(liveStroke, ctx);
   }
 }
 function strokeAddRaw(pos) {
   if (!liveStroke) return;
-  const lvl = STROKE_LEVELS[smoothLevel];
+  const lvl = STROKE_LEVELS[smoothLevel] || STROKE_LEVELS[1];
+
+  const pts = liveStroke.points;
+  const prev = pts[pts.length - 1];
+
+  // Bo loc: Neu diem moi nhay qua xa ( > 100px ) thi coi nhu loi cam ung, bo qua
+  if (prev) {
+    const jumpDist = Math.hypot(pos.x - prev.x, pos.y - prev.y);
+    if (jumpDist > 150) {
+      return; // Bo qua diem nhay coc
+    }
+  }
+
   smoothBuffer.push(pos);
   lastRawPos = pos;
   if (smoothBuffer.length > lvl.window) smoothBuffer.shift();
+  
   const avg = averagePoint(smoothBuffer);
-  const pts = liveStroke.points;
-  const prev = pts[pts.length - 1];
+  
+  if (!prev) {
+    pts.push(avg);
+    renderLiveStroke();
+    return;
+  }
+
   if (Math.hypot(avg.x - prev.x, avg.y - prev.y) < lvl.dist) return;
   pts.push(avg);
   renderLiveStroke();
@@ -294,7 +321,16 @@ function persistAll() {
 function saveCurrentProject() {
   if (!activeProjectId || !projects[activeProjectId]) return;
   const p = projects[activeProjectId];
-  p.frames = frames.map(f => ({ commands: f.commands, holdDuration: f.holdDuration }));
+  p.frames = frames.map(f => ({
+    commands: f.commands.map(c => {
+      if (c._outline) {
+        const { _outline, ...rest } = c;
+        return rest;
+      }
+      return c;
+    }),
+    holdDuration: f.holdDuration
+  }));
   p.fps = getFps();
   p.currentFrame = currentFrame;
   p.canvasW = CANVAS_W;
@@ -1495,7 +1531,7 @@ function applyCommand(cmd, c) {
       if (!pts || pts.length === 0) break;
       if (pts.length > 1 && pfGetStroke) {
         const lvl = STROKE_LEVELS[cmd.smoothLevel != null ? cmd.smoothLevel : 1] || STROKE_LEVELS[1];
-        fillPenOutline(c, pts, cmd.size, cmd.color, lvl.pfSmooth, lvl.pfStreamline);
+        fillPenOutline(c, pts, cmd.size, cmd.color, lvl.pfSmooth, lvl.pfStreamline, cmd);
         break;
       }
       if (pts.length === 1) {
@@ -1671,9 +1707,12 @@ function scrollFrameIntoView(index) {
 
 function getPos(e) {
   const rect = canvas.getBoundingClientRect();
-  const sx = CANVAS_W / rect.width;
-  const sy = CANVAS_H / rect.height;
-  return { x: (e.clientX - rect.left) * sx, y: (e.clientY - rect.top) * sy };
+  const w = rect.width || CANVAS_W;
+  const h = rect.height || CANVAS_H;
+  return {
+    x: (e.clientX - rect.left) * (CANVAS_W / w),
+    y: (e.clientY - rect.top) * (CANVAS_H / h)
+  };
 }
 function averagePoint(buf) {
   let sx = 0, sy = 0;
@@ -2080,15 +2119,22 @@ function endDraw() {
   }
 
   if (liveStroke) {
-    // Smoothing lags behind the cursor, so add the true last point to avoid a short stroke.
     if (lastRawPos) {
-      // LUON them diem cuoi that de khong bi an net
       liveStroke.points.push(lastRawPos);
       lastRawPos = null;
     }
     pushUndo();
     if (liveStroke.straight && liveStroke.points.length > 1) liveStroke.points = [liveStroke.points[0], liveStroke.points[liveStroke.points.length - 1]];
-    liveStroke.points = simplifyPts(liveStroke.points, 0.6); // fewer points = smaller files and links
+    liveStroke.points = simplifyPts(liveStroke.points, 0.6);
+    
+    // Tinh outline 1 lan duy nhat va luu vao command
+    if (liveStroke.points.length > 1 && pfGetStroke) {
+      const lvl = STROKE_LEVELS[liveStroke.smoothLevel != null ? liveStroke.smoothLevel : 1] || STROKE_LEVELS[1];
+      liveStroke._outline = pfGetStroke(liveStroke.points.map(p => [p.x, p.y, 0.5]), { 
+        size: liveStroke.size, thinning: 0.5, smoothing: lvl.pfSmooth, streamline: lvl.pfStreamline 
+      });
+    }
+
     frames[currentFrame].addCommand(liveStroke);
     liveStroke = null; smoothBuffer = [];
     renderCurrentFrame();
