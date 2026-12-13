@@ -174,21 +174,10 @@ function cycleSmooth() {
 /* patch: perfect-freehand */
 // perfect-freehand is loaded at startup; until then (or if it fails) the plain curve drawing is used.
 let pfGetStroke = null;
-const pfOutlineCache = new WeakMap();
-function fillPenOutline(c, pts, size, color, pfSmooth, pfStreamline, cacheKey) {
+function fillPenOutline(c, pts, size, color, pfSmooth, pfStreamline) {
   const s = (pfSmooth == null) ? 0.3 : pfSmooth;
   const st = (pfStreamline == null) ? 0.3 : pfStreamline;
-  let o;
-  if (cacheKey) {
-    if (pfOutlineCache.has(cacheKey)) {
-      o = pfOutlineCache.get(cacheKey);
-    } else {
-      o = pfGetStroke(pts.map(p => [p.x, p.y, 0.5]), { size, thinning: 0.5, smoothing: s, streamline: st });
-      pfOutlineCache.set(cacheKey, o);
-    }
-  } else {
-    o = pfGetStroke(pts.map(p => [p.x, p.y, 0.5]), { size, thinning: 0.5, smoothing: s, streamline: st });
-  }
+  const o = pfGetStroke(pts.map(p => [p.x, p.y, 0.5]), { size, thinning: 0.5, smoothing: s, streamline: st });
   if (!o || o.length < 3) return;
   c.beginPath();
   c.moveTo(o[0][0], o[0][1]);
@@ -211,7 +200,7 @@ function renderLiveStroke() {
   if (pts.length > 1 && pfGetStroke) {
     const lvl = STROKE_LEVELS[liveStroke.smoothLevel != null ? liveStroke.smoothLevel : 1] || STROKE_LEVELS[1];
     // KHONG cache khi dang ve - points van dang thay doi
-    fillPenOutline(ctx, pts, liveStroke.size, liveStroke.color, lvl.pfSmooth, lvl.pfStreamline, null);
+    fillPenOutline(ctx, pts, liveStroke.size, liveStroke.color, lvl.pfSmooth, lvl.pfStreamline);
   } else {
     applyCommand(liveStroke, ctx);
   }
@@ -1506,8 +1495,7 @@ function applyCommand(cmd, c) {
       if (!pts || pts.length === 0) break;
       if (pts.length > 1 && pfGetStroke) {
         const lvl = STROKE_LEVELS[cmd.smoothLevel != null ? cmd.smoothLevel : 1] || STROKE_LEVELS[1];
-        const _ck = (cmd === liveStroke) ? null : cmd;
-        fillPenOutline(c, pts, cmd.size, cmd.color, lvl.pfSmooth, lvl.pfStreamline, _ck);
+        fillPenOutline(c, pts, cmd.size, cmd.color, lvl.pfSmooth, lvl.pfStreamline);
         break;
       }
       if (pts.length === 1) {
