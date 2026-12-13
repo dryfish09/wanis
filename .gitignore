@@ -1,2 +1,5 @@
 *.bak
 *.py
+*.sh
+*.bak*
+*.backup
