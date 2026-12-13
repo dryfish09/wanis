@@ -205,7 +205,16 @@ function renderLiveStroke() {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.clearRect(0, 0, CANVAS_W, CANVAS_H);
   ctx.drawImage(frames[currentFrame].getRaster(), 0, 0);
-  if (liveStroke) applyCommand(liveStroke, ctx);
+  if (!liveStroke) return;
+  const pts = liveStroke.points;
+  if (!pts || pts.length === 0) return;
+  if (pts.length > 1 && pfGetStroke) {
+    const lvl = STROKE_LEVELS[liveStroke.smoothLevel != null ? liveStroke.smoothLevel : 1] || STROKE_LEVELS[1];
+    // KHONG cache khi dang ve - points van dang thay doi
+    fillPenOutline(ctx, pts, liveStroke.size, liveStroke.color, lvl.pfSmooth, lvl.pfStreamline, null);
+  } else {
+    applyCommand(liveStroke, ctx);
+  }
 }
 function strokeAddRaw(pos) {
   if (!liveStroke) return;
@@ -1497,7 +1506,8 @@ function applyCommand(cmd, c) {
       if (!pts || pts.length === 0) break;
       if (pts.length > 1 && pfGetStroke) {
         const lvl = STROKE_LEVELS[cmd.smoothLevel != null ? cmd.smoothLevel : 1] || STROKE_LEVELS[1];
-        fillPenOutline(c, pts, cmd.size, cmd.color, lvl.pfSmooth, lvl.pfStreamline, cmd);
+        const _ck = (cmd === liveStroke) ? null : cmd;
+        fillPenOutline(c, pts, cmd.size, cmd.color, lvl.pfSmooth, lvl.pfStreamline, _ck);
         break;
       }
       if (pts.length === 1) {
