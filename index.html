@@ -138,7 +138,7 @@
     <div id="projectList" class="project-list"></div>
     <div class="modal-buttons">
       <button id="newProjectBtn" class="success">+ New Project</button>
-      <button id="replayTourBtn" style="background:#21262d;color:#58a6ff;border:1px solid #30363d;">🔄 Replay tour</button>
+      <button id="replayTourBtn" style="background:#21262d;color:#58a6ff;border:1px solid #30363d;" onclick="window.__wanisTourReplay && window.__wanisTourReplay()">🔄 Replay tour</button>
       <button id="projectsCloseBtn">Close</button>
     </div>
   </div>
@@ -320,6 +320,168 @@
   .tour-tooltip { max-width: calc(100vw - 40px); }
 }
 </style>
+
+<script>
+(function() {
+  if (window.__wanisTourReady) return;
+  window.__wanisTourReady = true;
+
+  var TOUR_STEPS = [
+    { target: null, title: "Chao mung den WAnis!", body: "Hay cung di qua cac tinh nang chinh trong 30 giay. Ban co the bam Skip bat cu luc nao." },
+    { target: ".toolbar", title: "Thanh cong cu", body: "Day la noi ban chon cong cu: But, Tay, Duong thang, Hinh chu nhat, Hinh tron, To mau, Chu, va Eyedropper." },
+    { target: '[data-tool="pen"]', title: "But ve", body: "Bam vao day de ve tu do. Phim tat: B" },
+    { target: '[data-tool="eraser"]', title: "Tay xoa", body: "Bam vao day de xoa net. Phim tat: E" },
+    { target: "#penSwatch", title: "Mau but", body: "Bam de chon mau. Bang mau he thong se hien ra." },
+    { target: "#fillSwatch", title: "Mau to", body: "Bam de chon mau cho cong cu to mau (Fill)." },
+    { target: "#smoothBtn", title: "Do muot", body: "Bam de doi do muot cua net ve: Off / Low / Med / High." },
+    { target: "#sizeSlider", title: "Kich thuoc co", body: "Keo de thay doi do day cua net. Hoac lan chuot tren canvas." },
+    { target: "#canvas", title: "Vung ve", body: "Day la noi ban ve. Dung 2 ngon de zoom, 1 ngon de ve." },
+    { target: "#framesContainer", title: "Timeline", body: "Moi o vuong la 1 frame. Bam vao de chon, bam + de them frame moi." },
+    { target: "#addFrameBtn", title: "Them frame", body: "Bam de them frame trong moi sau frame hien tai." },
+    { target: "#playBtn", title: "Play", body: "Bam de xem animation. Phim tat: Space" },
+    { target: "#exportGifBtn", title: "Xuat GIF", body: "Bam de xuat animation thanh GIF. Shift+click de tai ngay." },
+    { target: "#shareBtn", title: "Chia se", body: "Bam de lay link chia se - ai co link deu mo duoc." },
+    { target: null, title: "Xong roi!", body: "Ban da san sang! Hay bat dau ve. Bam Skip se khong hien lai tour nay." }
+  ];
+
+  var currentStep = -1;
+  var active = false;
+
+  function showStep(step) {
+    if (step < 0) step = 0;
+    if (step >= TOUR_STEPS.length) { end(); return; }
+    currentStep = step;
+    var s = TOUR_STEPS[step];
+    var overlay = document.getElementById("tourOverlay");
+    var tooltip = document.getElementById("tourTooltip");
+    var highlight = document.getElementById("tourHighlight");
+    var arrow = document.getElementById("tourArrow");
+    var arrowLine = document.getElementById("tourArrowLine");
+    var stepEl = document.getElementById("tourStep");
+    var titleEl = document.getElementById("tourTitle");
+    var bodyEl = document.getElementById("tourBody");
+    var prevBtn = document.getElementById("tourPrev");
+    var nextBtn = document.getElementById("tourNext");
+    if (!overlay || !tooltip) { console.warn("Tour overlay missing"); return; }
+    overlay.style.display = "block";
+    tooltip.style.display = "block";
+    stepEl.textContent = "Buoc " + (step + 1) + " / " + TOUR_STEPS.length;
+    titleEl.textContent = s.title;
+    bodyEl.textContent = s.body;
+    prevBtn.style.display = step === 0 ? "none" : "inline-block";
+    nextBtn.textContent = step === TOUR_STEPS.length - 1 ? "Bat dau ve!" : "Next";
+    var targetEl = s.target ? document.querySelector(s.target) : null;
+    var vw = window.innerWidth, vh = window.innerHeight;
+    if (targetEl && targetEl.getBoundingClientRect) {
+      var r = targetEl.getBoundingClientRect();
+      highlight.style.display = "block";
+      highlight.style.left = (r.left - 4) + "px";
+      highlight.style.top = (r.top - 4) + "px";
+      highlight.style.width = (r.width + 8) + "px";
+      highlight.style.height = (r.height + 8) + "px";
+      var tw = 320, th = tooltip.offsetHeight || 180;
+      var tipLeft, tipTop, ax1, ay1, ax2, ay2;
+      if (r.bottom + th + 40 < vh) {
+        tipTop = r.bottom + 40;
+        tipLeft = Math.max(10, Math.min(r.left + r.width/2 - tw/2, vw - tw - 10));
+        ax1 = r.left + r.width/2; ay1 = r.bottom + 4; ax2 = tipLeft + tw/2; ay2 = tipTop - 4;
+      } else if (r.top - th - 40 > 0) {
+        tipTop = r.top - th - 40;
+        tipLeft = Math.max(10, Math.min(r.left + r.width/2 - tw/2, vw - tw - 10));
+        ax1 = r.left + r.width/2; ay1 = r.top - 4; ax2 = tipLeft + tw/2; ay2 = tipTop + th + 4;
+      } else if (r.right + tw + 40 < vw) {
+        tipLeft = r.right + 40;
+        tipTop = Math.max(10, Math.min(r.top, vh - th - 10));
+        ax1 = r.right + 4; ay1 = r.top + r.height/2; ax2 = tipLeft - 4; ay2 = tipTop + th/2;
+      } else {
+        tipLeft = Math.max(10, r.left - tw - 40);
+        tipTop = Math.max(10, Math.min(r.top, vh - th - 10));
+        ax1 = r.left - 4; ay1 = r.top + r.height/2; ax2 = tipLeft + tw + 4; ay2 = tipTop + th/2;
+      }
+      tooltip.style.left = tipLeft + "px";
+      tooltip.style.top = tipTop + "px";
+      arrow.style.display = "block";
+      arrow.style.width = "100%"; arrow.style.height = "100%";
+      arrow.style.left = "0"; arrow.style.top = "0";
+      arrowLine.setAttribute("x1", ax1); arrowLine.setAttribute("y1", ay1);
+      arrowLine.setAttribute("x2", ax2); arrowLine.setAttribute("y2", ay2);
+    } else {
+      highlight.style.display = "none";
+      arrow.style.display = "none";
+      tooltip.style.left = Math.max(10, (vw - 320) / 2) + "px";
+      tooltip.style.top = Math.max(10, (vh - 200) / 2) + "px";
+    }
+  }
+
+  function start(force) {
+    var urlForce = new URLSearchParams(location.search).get("tour");
+    var shouldForce = force || urlForce === "1" || urlForce === "replay";
+    if (!shouldForce && localStorage.getItem("wanis_tour_completed") === "1") return;
+    active = true;
+    currentStep = -1;
+    showStep(0);
+    if (urlForce) {
+      try {
+        var u = new URL(location.href);
+        u.searchParams.delete("tour");
+        history.replaceState(null, "", u.pathname + u.search + u.hash);
+      } catch (_) {}
+    }
+  }
+
+  function end() {
+    active = false;
+    var overlay = document.getElementById("tourOverlay");
+    if (overlay) overlay.style.display = "none";
+    localStorage.setItem("wanis_tour_completed", "1");
+  }
+
+  function next() {
+    if (currentStep >= TOUR_STEPS.length - 1) { end(); return; }
+    showStep(currentStep + 1);
+  }
+
+  function prev() {
+    if (currentStep > 0) showStep(currentStep - 1);
+  }
+
+  function replay() {
+    localStorage.removeItem("wanis_tour_completed");
+    var pm = document.getElementById("projectsModal");
+    if (pm) pm.classList.remove("show");
+    setTimeout(function() { start(true); }, 300);
+  }
+
+  window.__wanisTourStart = start;
+  window.__wanisTourReplay = replay;
+  window.__wanisTourEnd = end;
+  window.__wanisTourNext = next;
+  window.__wanisTourPrev = prev;
+
+  function setup() {
+    var skip = document.getElementById("tourSkip");
+    var nx = document.getElementById("tourNext");
+    var pv = document.getElementById("tourPrev");
+    var rp = document.getElementById("replayTourBtn");
+    if (skip) skip.onclick = end;
+    if (nx) nx.onclick = next;
+    if (pv) pv.onclick = prev;
+    if (rp) rp.onclick = replay;
+    window.addEventListener("resize", function() { if (active) showStep(currentStep); });
+  }
+
+  function boot() {
+    setup();
+    setTimeout(function() { start(); }, 1500);
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", boot);
+  } else {
+    boot();
+  }
+})();
+</script>
 
 </body>
 </html>
