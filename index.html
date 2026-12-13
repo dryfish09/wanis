@@ -138,6 +138,7 @@
     <div id="projectList" class="project-list"></div>
     <div class="modal-buttons">
       <button id="newProjectBtn" class="success">+ New Project</button>
+      <button id="replayTourBtn" style="background:#21262d;color:#58a6ff;border:1px solid #30363d;">🔄 Replay tour</button>
       <button id="projectsCloseBtn">Close</button>
     </div>
   </div>
@@ -259,6 +260,66 @@
 <div class="toast" id="toastEl"></div>
 
 <script type="module" src="wanis.js"></script>
+
+
+<div class="tour-overlay" id="tourOverlay" style="display:none;">
+  <div class="tour-backdrop" id="tourBackdrop"></div>
+  <svg class="tour-arrow" id="tourArrow" style="position:absolute;pointer-events:none;display:none;z-index:1000001;">
+    <defs>
+      <marker id="tourArrowHead" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
+        <path d="M0,0 L0,6 L9,3 z" fill="#58a6ff"/>
+      </marker>
+    </defs>
+    <line id="tourArrowLine" x1="0" y1="0" x2="0" y2="0" stroke="#58a6ff" stroke-width="3" stroke-dasharray="8,4" marker-end="url(#tourArrowHead)"/>
+  </svg>
+  <div class="tour-highlight" id="tourHighlight" style="display:none;"></div>
+  <div class="tour-tooltip" id="tourTooltip" style="display:none;">
+    <div class="tour-step" id="tourStep"></div>
+    <h3 id="tourTitle"></h3>
+    <p id="tourBody"></p>
+    <div class="tour-actions">
+      <button type="button" id="tourSkip" class="tour-skip">Skip tour</button>
+      <div class="tour-nav">
+        <button type="button" id="tourPrev" class="tour-prev">← Back</button>
+        <button type="button" id="tourNext" class="tour-next success">Next →</button>
+      </div>
+    </div>
+  </div>
+</div>
+<style>
+.tour-overlay { position: fixed; inset: 0; z-index: 1000000; }
+.tour-backdrop { position: absolute; inset: 0; background: rgba(0,0,0,0.65); pointer-events: all; }
+.tour-highlight {
+  position: absolute; border: 3px solid #58a6ff; border-radius: 8px;
+  box-shadow: 0 0 0 4px rgba(88,166,255,0.3), 0 0 20px rgba(88,166,255,0.5);
+  transition: all 0.3s ease; pointer-events: none; z-index: 1000002;
+}
+.tour-tooltip {
+  position: fixed; background: #161b22; border: 1px solid #30363d;
+  border-radius: 12px; padding: 16px 20px; max-width: 320px;
+  box-shadow: 0 12px 32px rgba(0,0,0,0.7); z-index: 1000003;
+  color: #c9d1d9; font-size: 14px; line-height: 1.5;
+}
+.tour-tooltip h3 { margin: 0 0 8px 0; color: #fff; font-size: 17px; }
+.tour-tooltip p { margin: 0 0 16px 0; color: #8b949e; }
+.tour-step { font-size: 11px; color: #58a6ff; font-weight: 600; margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.5px; }
+.tour-actions { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.tour-nav { display: flex; gap: 8px; }
+.tour-skip, .tour-prev, .tour-next {
+  padding: 6px 14px; border-radius: 6px; border: 1px solid #30363d;
+  background: #21262d; color: #c9d1d9; cursor: pointer; font-size: 13px;
+  font-weight: 500; transition: all 0.15s;
+}
+.tour-skip { color: #8b949e; font-size: 12px; }
+.tour-skip:hover { color: #f85149; border-color: #f85149; }
+.tour-prev:hover { background: #30363d; }
+.tour-next { background: #238636; border-color: #238636; color: #fff; }
+.tour-next:hover { background: #2ea043; }
+.tour-next:disabled { opacity: 0.5; cursor: not-allowed; }
+@media (max-width: 600px) {
+  .tour-tooltip { max-width: calc(100vw - 40px); }
+}
+</style>
 
 </body>
 </html>
