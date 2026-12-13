@@ -174,10 +174,21 @@ function cycleSmooth() {
 /* patch: perfect-freehand */
 // perfect-freehand is loaded at startup; until then (or if it fails) the plain curve drawing is used.
 let pfGetStroke = null;
-function fillPenOutline(c, pts, size, color, pfSmooth, pfStreamline) {
-  const s = (pfSmooth == null) ? 0.5 : pfSmooth;
-  const st = (pfStreamline == null) ? 0.5 : pfStreamline;
-  const o = pfGetStroke(pts.map(p => [p.x, p.y, 0.5]), { size, thinning: 0.5, smoothing: s, streamline: st });
+const pfOutlineCache = new WeakMap();
+function fillPenOutline(c, pts, size, color, pfSmooth, pfStreamline, cacheKey) {
+  const s = (pfSmooth == null) ? 0.3 : pfSmooth;
+  const st = (pfStreamline == null) ? 0.3 : pfStreamline;
+  let o;
+  if (cacheKey) {
+    if (pfOutlineCache.has(cacheKey)) {
+      o = pfOutlineCache.get(cacheKey);
+    } else {
+      o = pfGetStroke(pts.map(p => [p.x, p.y, 0.5]), { size, thinning: 0.5, smoothing: s, streamline: st });
+      pfOutlineCache.set(cacheKey, o);
+    }
+  } else {
+    o = pfGetStroke(pts.map(p => [p.x, p.y, 0.5]), { size, thinning: 0.5, smoothing: s, streamline: st });
+  }
   if (!o || o.length < 3) return;
   c.beginPath();
   c.moveTo(o[0][0], o[0][1]);
@@ -380,11 +391,17 @@ async function encodeProject(payload) {
     fps: payload.fps,
     w: payload.canvasW,
     h: payload.canvasH,
-    f: payload.frames.map(f => ({
-      c: (f.commands || []).map(compactCommand).filter(Boolean),
-      h: f.holdDuration
-    }))
+    f: []
   };
+  const framesArr = payload.frames;
+  for (let i = 0; i < framesArr.length; i++) {
+    const fr = framesArr[i];
+    compacted.f.push({
+      c: (fr.commands || []).map(compactCommand).filter(Boolean),
+      h: fr.holdDuration
+    });
+    if (i % 8 === 7) await new Promise(r => setTimeout(r, 0));
+  }
   const json = JSON.stringify(compacted);
   const data = new TextEncoder().encode(json);
   let outBytes, prefix;
@@ -1484,7 +1501,7 @@ function applyCommand(cmd, c) {
       if (!pts || pts.length === 0) break;
       if (pts.length > 1 && pfGetStroke) {
         const lvl = STROKE_LEVELS[cmd.smoothLevel != null ? cmd.smoothLevel : 1] || STROKE_LEVELS[1];
-        fillPenOutline(c, pts, cmd.size, cmd.color, lvl.pfSmooth, lvl.pfStreamline);
+        fillPenOutline(c, pts, cmd.size, cmd.color, lvl.pfSmooth, lvl.pfStreamline, cmd);
         break;
       }
       if (pts.length === 1) {
@@ -2135,11 +2152,14 @@ function updateUndoRedoButtons() {
 }
 
 function addFrame() {
-  frames.splice(currentFrame + 1, 0, new Frame());
-  undoStack.splice(currentFrame + 1, 0, []);
-  redoStack.splice(currentFrame + 1, 0, []);
-  currentFrame++;
-  rebuildThumbnails(); renderCurrentFrame(); updateStatus();
+  const at = currentFrame + 1;
+  frames.splice(at, 0, new Frame());
+  undoStack.splice(at, 0, []);
+  redoStack.splice(at, 0, []);
+  currentFrame = at;
+  insertFrameElement(at);
+  updateActiveFrameClass();
+  renderCurrentFrame(); updateStatus();
   scrollFrameIntoView(currentFrame);
 }
 function doDeleteFrame(index) {
@@ -2153,9 +2173,21 @@ function doDeleteFrame(index) {
   redoStack.splice(index, 1);
   if (currentFrame > index) currentFrame--;
   else if (currentFrame >= frames.length) currentFrame = frames.length - 1;
-  rebuildThumbnails(); renderCurrentFrame(); updateStatus();
+  const el = framesContainer.children[index];
+  if (el) {
+    if (thumbObserver) thumbObserver.unobserve(el);
+    el.remove();
+  }
+  for (let i = index; i < framesContainer.children.length; i++) {
+    const child = framesContainer.children[i];
+    child.dataset.index = i;
+    const num = child.querySelector('.num');
+    if (num) num.textContent = i + 1;
+  }
+  updateActiveFrameClass();
+  renderCurrentFrame(); updateStatus();
   updateTrashButton(); scrollFrameIntoView(currentFrame);
-  flashStatus(hadContent ? 'Moved to trash (session only) ♻' : 'Empty frame removed 🫧');
+  flashStatus(hadContent ? 'Moved to trash (session only) ♻' : 'Empty frame removed 🧧');
 }
 function deleteFrame(index) {
   if (frames.length === 1) { toast('You need at least one frame 🐎', 3000); return; }
@@ -2185,11 +2217,14 @@ function copyFrame() {
 }
 function pasteFrame() {
   if (!clipboardFrame) { toast('Clipboard is empty (not saved from previous session) 📋', 2800); return; }
-  frames.splice(currentFrame + 1, 0, cloneFrame(clipboardFrame));
-  undoStack.splice(currentFrame + 1, 0, []);
-  redoStack.splice(currentFrame + 1, 0, []);
-  currentFrame++;
-  rebuildThumbnails(); renderCurrentFrame(); updateStatus();
+  const at = currentFrame + 1;
+  frames.splice(at, 0, cloneFrame(clipboardFrame));
+  undoStack.splice(at, 0, []);
+  redoStack.splice(at, 0, []);
+  currentFrame = at;
+  insertFrameElement(at);
+  updateActiveFrameClass();
+  renderCurrentFrame(); updateStatus();
   scrollFrameIntoView(currentFrame);
   toast('Frame pasted! 🎯', 2000);
 }
@@ -2205,7 +2240,7 @@ function selectFrame(index) {
   });
   currentFrame = index;
   if (projects[activeProjectId]) projects[activeProjectId].currentFrame = index;
-  document.querySelectorAll('.frame').forEach((el, i) => el.classList.toggle('active', i === index));
+  updateActiveFrameClass();
   renderCurrentFrame(true); updateStatus(); scrollFrameIntoView(index);
 }
 function cycleHold(index, delta) {
@@ -2265,36 +2300,61 @@ function updateFrameThumbnail(index) {
   if (!frameEl || !frames[index]) return;
   renderThumbInto(frameEl.querySelector('canvas'), frames[index]);
 }
+function makeFrameEl(i, frame) {
+  const div = document.createElement('div');
+  div.className = 'frame' + (i === currentFrame ? ' active' : '');
+  div.dataset.index = i;
+  const thumb = document.createElement('canvas');
+  thumb.width = THUMB_PX; thumb.height = THUMB_PX;
+  div.appendChild(thumb);
+  const num = document.createElement('div');
+  num.className = 'num';
+  num.textContent = i + 1;
+  div.appendChild(num);
+  const hold = document.createElement('div');
+  hold.className = 'hold';
+  hold.textContent = '\u00d7' + frame.holdDuration;
+  if (frame.holdDuration > 1) hold.classList.add('long');
+  hold.onclick = e => { e.stopPropagation(); cycleHold(+div.dataset.index, 1); };
+  hold.oncontextmenu = e => { e.preventDefault(); e.stopPropagation(); cycleHold(+div.dataset.index, -1); };
+  div.appendChild(hold);
+  const del = document.createElement('button');
+  del.className = 'del';
+  del.innerHTML = '<svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" stroke-width="3" fill="none" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>';
+  del.onclick = e => { e.stopPropagation(); deleteFrame(+div.dataset.index); };
+  div.appendChild(del);
+  div.onclick = () => { if (!isPlaying) selectFrame(+div.dataset.index); };
+  return div;
+}
+
+function insertFrameElement(at) {
+  const frame = frames[at];
+  const el = makeFrameEl(at, frame);
+  if (at >= framesContainer.children.length) framesContainer.appendChild(el);
+  else framesContainer.insertBefore(el, framesContainer.children[at]);
+  for (let i = at + 1; i < framesContainer.children.length; i++) {
+    const child = framesContainer.children[i];
+    child.dataset.index = i;
+    const num = child.querySelector('.num');
+    if (num) num.textContent = i + 1;
+  }
+  const io = getThumbObserver();
+  if (io) io.observe(el);
+  renderThumbInto(el.querySelector('canvas'), frame);
+}
+
+function updateActiveFrameClass() {
+  const children = framesContainer.children;
+  for (let i = 0; i < children.length; i++) {
+    children[i].classList.toggle('active', i === currentFrame);
+  }
+}
+
 function rebuildThumbnails() {
   if (thumbObserver) thumbObserver.disconnect();
   framesContainer.innerHTML = '';
   const frag = document.createDocumentFragment();
-  frames.forEach((frame, i) => {
-    const div = document.createElement('div');
-    div.className = 'frame' + (i === currentFrame ? ' active' : '');
-    div.dataset.index = i;
-    const thumb = document.createElement('canvas');
-    thumb.width = THUMB_PX; thumb.height = THUMB_PX;
-    div.appendChild(thumb);
-    const num = document.createElement('div');
-    num.className = 'num';
-    num.textContent = i + 1;
-    div.appendChild(num);
-    const hold = document.createElement('div');
-    hold.className = 'hold';
-    hold.textContent = '×' + frame.holdDuration;
-    if (frame.holdDuration > 1) hold.classList.add('long');
-    hold.onclick = e => { e.stopPropagation(); cycleHold(i, 1); };
-    hold.oncontextmenu = e => { e.preventDefault(); e.stopPropagation(); cycleHold(i, -1); };
-    div.appendChild(hold);
-    const del = document.createElement('button');
-    del.className = 'del';
-    del.innerHTML = '<svg viewBox="0 0 24 24" width="14" height="14" stroke="currentColor" stroke-width="3" fill="none" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>';
-    del.onclick = e => { e.stopPropagation(); deleteFrame(i); };
-    div.appendChild(del);
-    div.onclick = () => { if (!isPlaying) selectFrame(i); };
-    frag.appendChild(div);
-  });
+  frames.forEach((frame, i) => frag.appendChild(makeFrameEl(i, frame)));
   framesContainer.appendChild(frag);
   const io = getThumbObserver();
   if (io) Array.from(framesContainer.children).forEach(el => io.observe(el));
@@ -2640,7 +2700,14 @@ function moveFrame(from, to) {
   undoStack.splice(to, 0, undoStack.splice(from, 1)[0]);
   redoStack.splice(to, 0, redoStack.splice(from, 1)[0]);
   currentFrame = frames.indexOf(cur);
-  rebuildThumbnails(); renderCurrentFrame(); updateStatus();
+  for (let i = 0; i < framesContainer.children.length; i++) {
+    const child = framesContainer.children[i];
+    child.dataset.index = i;
+    const num = child.querySelector('.num');
+    if (num) num.textContent = i + 1;
+  }
+  updateActiveFrameClass();
+  renderCurrentFrame(); updateStatus();
 }
 async function initFrameSorting() {
   try {
