@@ -51,6 +51,25 @@
   .tour-tooltip { max-width: calc(100vw - 24px); padding: 12px 14px; font-size: 13px; }
 }
 </style>
+<style id="wanisDrawFix">
+#canvas {
+  touch-action: none !important;
+  -webkit-user-select: none !important;
+  user-select: none !important;
+}
+body:not(.tour-active) #tourOverlay,
+body:not(.tour-active) .tour-overlay,
+body:not(.tour-active) #tourBackdrop,
+body:not(.tour-active) #tourHighlight,
+body:not(.tour-active) #tourArrow {
+  display: none !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+  opacity: 0 !important;
+  z-index: -1 !important;
+}
+body.tour-active #tourOverlay { display: block !important; }
+</style>
 </head>
 <body>
 
@@ -564,5 +583,50 @@
 })();
 </script>
 
+<script id="wanisDrawFixJS">
+(function() {
+  if (window.__wanisDrawFix) return;
+  window.__wanisDrawFix = true;
+
+  function neutralizeTour() {
+    if (document.body.classList.contains('tour-active')) return;
+    var els = document.querySelectorAll('#tourOverlay, .tour-overlay, #tourBackdrop');
+    for (var i = 0; i < els.length; i++) {
+      var el = els[i];
+      el.style.setProperty('display', 'none', 'important');
+      el.style.setProperty('pointer-events', 'none', 'important');
+      el.style.setProperty('visibility', 'hidden', 'important');
+      el.style.setProperty('z-index', '-1', 'important');
+    }
+  }
+
+  function boot() {
+    neutralizeTour();
+    setTimeout(neutralizeTour, 2000);
+    var obs = new MutationObserver(function() { neutralizeTour(); });
+    obs.observe(document.body, { attributes: true, attributeFilter: ['class'] });
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', boot);
+  } else {
+    boot();
+  }
+
+  window.__wanisDrawDebug = function() {
+    var c = document.getElementById('canvas');
+    if (!c) return 'no canvas';
+    var cs = getComputedStyle(c);
+    var ov = document.getElementById('tourOverlay');
+    return {
+      touchAction: cs.touchAction,
+      pointerEvents: cs.pointerEvents,
+      bodyClasses: document.body.className,
+      overlayDisplay: ov ? ov.style.display : 'no overlay',
+      overlayPointerEvents: ov ? ov.style.pointerEvents : 'no overlay'
+    };
+  };
+})();
+</script>
 </body>
 </html>
