@@ -221,7 +221,6 @@ function strokeAddRaw(pos) {
   renderLiveStroke();
 }
 
-
 // --- Bổ sung: click vào input share URL để chọn toàn bộ ---
 {
   const sui = document.getElementById('shareUrlInput');
@@ -1236,9 +1235,6 @@ function setupColorPickers() {
   if (typeof syncSwatches === 'function') syncSwatches();
 }
 
-
-
-
 function renderRecentColors() {
   recentColorsEl.innerHTML = '';
   recentColors.forEach(hex => {
@@ -1600,8 +1596,6 @@ function renderCurrentFrame(skipSave) {
   updateUndoRedoButtons();
   if (!skipSave) markDirty();
 }
-
-
 
 function updateOnionSkin() {
   onionCtx.setTransform(1, 0, 0, 1, 0, 0);
@@ -3433,7 +3427,6 @@ loadModule([
   renderCurrentFrame(true);
 }).catch(() => console.warn('[WAnis] perfect-freehand unavailable, using plain strokes'));
 
-
 // zoom and smoothing controls
 document.getElementById('zoomInBtn').onclick = () => zoomAt(zoomLevel * 1.25);
 document.getElementById('zoomOutBtn').onclick = () => zoomAt(zoomLevel / 1.25);
@@ -3481,169 +3474,3 @@ if (document.fonts && document.fonts.load) {
   });
 }
 
-
-
-// ============================================================
-// ONBOARDING TOUR — chay 1 lan cho project dau tien
-// ============================================================
-const TOUR_STEPS = [
-  { target: null, title: 'Chao mung den WAnis! 🎨', body: 'Hay cung di qua cac tinh nang chinh trong 30 giay. Ban co the bam Skip bat cu luc nao.' },
-  { target: '.toolbar', title: 'Thanh cong cu', body: 'Day la noi ban chon cong cu: But, Tay, Duong thang, Hinh chu nhat, Hinh tron, To mau, Chu, va Eyedropper.' },
-  { target: '[data-tool="pen"]', title: 'But ve ✏️', body: 'Bam vao day de ve tu do. Phim tat: B' },
-  { target: '[data-tool="eraser"]', title: 'Tay xoa', body: 'Bam vao day de xoa net. Phim tat: E' },
-  { target: '#penSwatch', title: 'Mau but', body: 'Bam de chon mau. Bang mau he thong se hien ra.' },
-  { target: '#fillSwatch', title: 'Mau to', body: 'Bam de chon mau cho cong cu to mau (Fill).' },
-  { target: '#smoothBtn', title: 'Do muot', body: 'Bam de doi do muot cua net ve: Off / Low / Med / High.' },
-  { target: '#sizeSlider', title: 'Kich thuoc co', body: 'Keo de thay doi do day cua net. Hoac lan chuot tren canvas.' },
-  { target: '#canvas', title: 'Vung ve 🖌️', body: 'Day la noi ban ve. Dung 2 ngon de zoom, 1 ngon de ve.' },
-  { target: '#framesContainer', title: 'Timeline', body: 'Moi o vuong la 1 frame. Bam vao de chon, bam + de them frame moi.' },
-  { target: '#addFrameBtn', title: 'Them frame', body: 'Bam de them frame trong moi sau frame hien tai.' },
-  { target: '#playBtn', title: 'Play ▶️', body: 'Bam de xem animation. Phim tat: Space' },
-  { target: '#exportGifBtn', title: 'Xuat GIF', body: 'Bam de xuat animation thanh GIF. Shift+click de tai ngay.' },
-  { target: '#shareBtn', title: 'Chia se', body: 'Bam de lay link chia se — ai co link deu mo duoc.' },
-  { target: null, title: 'Xong roi! 🎉', body: 'Ban da san sang! Hay bat dau ve. Bam Skip se khong hien lai tour nay.' }
-];
-
-let tourCurrentStep = -1;
-let tourActive = false;
-
-function tourShowStep(step) {
-  if (step < 0) step = 0;
-  if (step >= TOUR_STEPS.length) { tourEnd(); return; }
-  tourCurrentStep = step;
-  const s = TOUR_STEPS[step];
-  const overlay = document.getElementById('tourOverlay');
-  const tooltip = document.getElementById('tourTooltip');
-  const highlight = document.getElementById('tourHighlight');
-  const arrow = document.getElementById('tourArrow');
-  const arrowLine = document.getElementById('tourArrowLine');
-  const stepEl = document.getElementById('tourStep');
-  const titleEl = document.getElementById('tourTitle');
-  const bodyEl = document.getElementById('tourBody');
-  const prevBtn = document.getElementById('tourPrev');
-  const nextBtn = document.getElementById('tourNext');
-
-  overlay.style.display = 'block';
-  tooltip.style.display = 'block';
-
-  stepEl.textContent = 'Buoc ' + (step + 1) + ' / ' + TOUR_STEPS.length;
-  titleEl.textContent = s.title;
-  bodyEl.textContent = s.body;
-  prevBtn.style.display = step === 0 ? 'none' : 'inline-block';
-  nextBtn.textContent = step === TOUR_STEPS.length - 1 ? 'Bat dau ve! 🎨' : 'Next →';
-
-  let targetEl = null;
-  if (s.target) targetEl = document.querySelector(s.target);
-  const vw = window.innerWidth, vh = window.innerHeight;
-
-  if (targetEl && targetEl.getBoundingClientRect) {
-    const r = targetEl.getBoundingClientRect();
-    highlight.style.display = 'block';
-    highlight.style.left = (r.left - 4) + 'px';
-    highlight.style.top = (r.top - 4) + 'px';
-    highlight.style.width = (r.width + 8) + 'px';
-    highlight.style.height = (r.height + 8) + 'px';
-
-    const tooltipW = 320, tooltipH = tooltip.offsetHeight || 180;
-    let tipLeft, tipTop, arrowX1, arrowY1, arrowX2, arrowY2;
-
-    if (r.bottom + tooltipH + 40 < vh) {
-      tipTop = r.bottom + 40;
-      tipLeft = Math.max(10, Math.min(r.left + r.width/2 - tooltipW/2, vw - tooltipW - 10));
-      arrowX1 = r.left + r.width/2; arrowY1 = r.bottom + 4;
-      arrowX2 = tipLeft + tooltipW/2; arrowY2 = tipTop - 4;
-    } else if (r.top - tooltipH - 40 > 0) {
-      tipTop = r.top - tooltipH - 40;
-      tipLeft = Math.max(10, Math.min(r.left + r.width/2 - tooltipW/2, vw - tooltipW - 10));
-      arrowX1 = r.left + r.width/2; arrowY1 = r.top - 4;
-      arrowX2 = tipLeft + tooltipW/2; arrowY2 = tipTop + tooltipH + 4;
-    } else {
-      if (r.right + tooltipW + 40 < vw) {
-        tipLeft = r.right + 40;
-        tipTop = Math.max(10, Math.min(r.top, vh - tooltipH - 10));
-        arrowX1 = r.right + 4; arrowY1 = r.top + r.height/2;
-        arrowX2 = tipLeft - 4; arrowY2 = tipTop + tooltipH/2;
-      } else {
-        tipLeft = Math.max(10, r.left - tooltipW - 40);
-        tipTop = Math.max(10, Math.min(r.top, vh - tooltipH - 10));
-        arrowX1 = r.left - 4; arrowY1 = r.top + r.height/2;
-        arrowX2 = tipLeft + tooltipW + 4; arrowY2 = tipTop + tooltipH/2;
-      }
-    }
-
-    tooltip.style.left = tipLeft + 'px';
-    tooltip.style.top = tipTop + 'px';
-
-    arrow.style.display = 'block';
-    arrow.style.width = '100%';
-    arrow.style.height = '100%';
-    arrow.style.left = '0';
-    arrow.style.top = '0';
-    arrowLine.setAttribute('x1', arrowX1);
-    arrowLine.setAttribute('y1', arrowY1);
-    arrowLine.setAttribute('x2', arrowX2);
-    arrowLine.setAttribute('y2', arrowY2);
-  } else {
-    highlight.style.display = 'none';
-    arrow.style.display = 'none';
-    tooltip.style.left = Math.max(10, (vw - 320) / 2) + 'px';
-    tooltip.style.top = Math.max(10, (vh - 200) / 2) + 'px';
-  }
-}
-
-function tourStart(force) {
-  const urlForce = new URLSearchParams(location.search).get('tour');
-  const shouldForce = force || urlForce === '1' || urlForce === 'replay';
-  if (!shouldForce && localStorage.getItem('wanis_tour_completed') === '1') return;
-  tourActive = true;
-  tourCurrentStep = -1;
-  tourShowStep(0);
-  if (urlForce) {
-    try {
-      const u = new URL(location.href);
-      u.searchParams.delete('tour');
-      history.replaceState(null, '', u.pathname + u.search + u.hash);
-    } catch (_) {}
-  }
-}
-
-function replayTour() {
-  localStorage.removeItem('wanis_tour_completed');
-  if (typeof closeProjectsModal === 'function') closeProjectsModal();
-  setTimeout(() => tourStart(true), 300);
-}
-
-function tourEnd() {
-  tourActive = false;
-  document.getElementById('tourOverlay').style.display = 'none';
-  localStorage.setItem('wanis_tour_completed', '1');
-}
-
-function tourNext() {
-  if (tourCurrentStep >= TOUR_STEPS.length - 1) { tourEnd(); return; }
-  tourShowStep(tourCurrentStep + 1);
-}
-
-function tourPrev() {
-  if (tourCurrentStep > 0) tourShowStep(tourCurrentStep - 1);
-}
-
-function setupTour() {
-  const skip = document.getElementById('tourSkip');
-  const next = document.getElementById('tourNext');
-  const prev = document.getElementById('tourPrev');
-  if (skip) skip.onclick = tourEnd;
-  if (next) next.onclick = tourNext;
-  if (prev) prev.onclick = tourPrev;
-  window.addEventListener('resize', () => { if (tourActive) tourShowStep(tourCurrentStep); });
-  // Gan nut Replay tour trong Projects modal (neu co)
-  const replayBtn = document.getElementById('replayTourBtn');
-  if (replayBtn) replayBtn.onclick = replayTour;
-  // Tu dong bat dau tour sau khi app init xong
-  setTimeout(() => {
-    try { tourStart(); } catch (e) { console.warn('Tour failed', e); }
-  }, 1500);
-}
-
-
-try { setupTour(); } catch (e) { console.warn('Tour init failed', e); }
