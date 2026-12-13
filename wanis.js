@@ -133,10 +133,10 @@ let zoomLevel = 1, fitW = 0, fitH = 0;
 const ZOOM_MIN = 0.5, ZOOM_MAX = 6;
 // Stroke smoothing levels: how many recent points are averaged, and the minimum step between points.
 const STROKE_LEVELS = [
-  { name: 'Off',  window: 1,  dist: 0.4, pfSmooth: 0.0,  pfStreamline: 0.0  },
-  { name: 'Low',  window: 3,  dist: 0.6, pfSmooth: 0.5,  pfStreamline: 0.5  },
-  { name: 'Med',  window: 6,  dist: 0.8, pfSmooth: 0.75, pfStreamline: 0.75 },
-  { name: 'High', window: 10, dist: 1.2, pfSmooth: 0.95, pfStreamline: 0.95 }
+  { name: 'Off',  window: 1,  dist: 0.2, pfSmooth: 0.0, pfStreamline: 0.0 },
+  { name: 'Low',  window: 5,  dist: 0.5, pfSmooth: 0.3, pfStreamline: 0.3 },
+  { name: 'Med',  window: 10, dist: 0.8, pfSmooth: 0.5, pfStreamline: 0.5 },
+  { name: 'High', window: 20, dist: 1.2, pfSmooth: 0.7, pfStreamline: 0.7 }
 ];
 let smoothLevel = 1;
 
@@ -2073,8 +2073,8 @@ function endDraw() {
   if (liveStroke) {
     // Smoothing lags behind the cursor, so add the true last point to avoid a short stroke.
     if (lastRawPos) {
-      const lp = liveStroke.points[liveStroke.points.length - 1];
-      if (Math.hypot(lastRawPos.x - lp.x, lastRawPos.y - lp.y) > 0.4) liveStroke.points.push(lastRawPos);
+      // LUON them diem cuoi that de khong bi an net
+      liveStroke.points.push(lastRawPos);
       lastRawPos = null;
     }
     pushUndo();
