@@ -304,9 +304,11 @@
 <style id="wanisTourStyle">
 #canvas { touch-action: none !important; user-select: none !important; }
 body:not(.tour-active) #tourOverlay { display: none !important; opacity: 0 !important; pointer-events: none !important; z-index: -1 !important; }
-.tour-overlay { position: fixed; inset: 0; z-index: 1000000; }
-.tour-backdrop { position: absolute; inset: 0; background: rgba(0,0,0,0.65); pointer-events: all; }
-.tour-highlight { position: absolute; border: 3px solid #58a6ff; border-radius: 8px; box-shadow: 0 0 0 4px rgba(88,166,255,0.3), 0 0 20px rgba(88,166,255,0.5); transition: all 0.3s ease; pointer-events: none; z-index: 1000002; box-sizing: border-box; }
+.tour-overlay { position: fixed; inset: 0; z-index: 1000000; overflow: hidden; }
+/* Backdrop trong suot, se co class toi khi khong co spotlight */
+.tour-backdrop { position: absolute; inset: 0; background: rgba(0,0,0,0.75); pointer-events: all; transition: background 0.3s; }
+/* Highlight dong vai tro la mot cai "lo hong", dung box-shadow 9999px de lam toi phan con lai */
+.tour-highlight { position: absolute; border: 3px solid #58a6ff; border-radius: 8px; box-shadow: 0 0 0 9999px rgba(0,0,0,0.75), 0 0 0 4px rgba(88,166,255,0.3), 0 0 20px rgba(88,166,255,0.5); transition: all 0.3s ease; pointer-events: none; z-index: 1000001; box-sizing: border-box; }
 .tour-tooltip { position: fixed; background: #161b22; border: 1px solid #30363d; border-radius: 12px; padding: 16px 20px; max-width: 320px; box-shadow: 0 12px 32px rgba(0,0,0,0.7); z-index: 1000003; color: #c9d1d9; font-size: 14px; line-height: 1.5; box-sizing: border-box; }
 .tour-tooltip h3 { margin: 0 0 8px 0; color: #fff; font-size: 17px; }
 .tour-tooltip p { margin: 0 0 16px 0; color: #8b949e; }
@@ -320,7 +322,7 @@ body:not(.tour-active) #tourOverlay { display: none !important; opacity: 0 !impo
 
 <div class="tour-overlay" id="tourOverlay">
   <div class="tour-backdrop" id="tourBackdrop"></div>
-  <svg id="tourArrow" style="position:absolute;pointer-events:none;display:none;z-index:1000001;width:100%;height:100%;left:0;top:0;overflow:visible;">
+  <svg id="tourArrow" viewBox="0 0 1000 1000" preserveAspectRatio="none" style="position:absolute;pointer-events:none;display:none;z-index:1000002;width:100%;height:100%;left:0;top:0;overflow:visible;">
     <defs><marker id="tourArrowHead" markerWidth="10" markerHeight="10" refX="9" refY="3" orient="auto" markerUnits="strokeWidth"><path d="M0,0 L0,6 L9,3 z" fill="#58a6ff"/></marker></defs>
     <line id="tourArrowLine" x1="0" y1="0" x2="0" y2="0" stroke="#58a6ff" stroke-width="3" stroke-linecap="round" marker-end="url(#tourArrowHead)"/>
   </svg>
@@ -375,109 +377,125 @@ body:not(.tour-active) #tourOverlay { display: none !important; opacity: 0 !impo
   }
 
   function showStep(step) {
-    if (step < 0) step = 0;
-    if (step >= STEPS.length) { end(); return; }
-    currentStep = step;
-    var s = STEPS[step];
-    var overlay = $("tourOverlay"), tooltip = $("tourTooltip");
-    var highlight = $("tourHighlight"), arrow = $("tourArrow");
-    var arrowLine = $("tourArrowLine"), stepEl = $("tourStep");
-    var titleEl = $("tourTitle"), bodyEl = $("tourBody");
-    var prevBtn = $("tourPrev"), nextBtn = $("tourNext");
-    if (!overlay || !tooltip) return;
+  if (step < 0) step = 0;
+  if (step >= STEPS.length) { end(); return; }
+  currentStep = step;
+  var s = STEPS[step];
+  var overlay = $("tourOverlay"), tooltip = $("tourTooltip");
+  var highlight = $("tourHighlight"), arrow = $("tourArrow");
+  var arrowLine = $("tourArrowLine"), stepEl = $("tourStep");
+  var titleEl = $("tourTitle"), bodyEl = $("tourBody");
+  var prevBtn = $("tourPrev"), nextBtn = $("tourNext");
+  var backdrop = $("tourBackdrop");
+  if (!overlay || !tooltip) return;
 
-    if (scrollTimer) { clearTimeout(scrollTimer); scrollTimer = null; }
+  if (scrollTimer) { clearTimeout(scrollTimer); scrollTimer = null; }
 
-    document.body.classList.add('tour-active');
-    overlay.style.display = "block";
-    tooltip.style.display = "block";
+  document.body.classList.add('tour-active');
+  overlay.style.display = "block";
+  tooltip.style.display = "block";
 
-    stepEl.textContent = "Step " + (step + 1) + " / " + STEPS.length;
-    titleEl.textContent = s.title;
-    bodyEl.textContent = s.body;
-    prevBtn.style.display = step === 0 ? "none" : "inline-block";
-    nextBtn.textContent = step === STEPS.length - 1 ? "Start drawing!" : "Next";
+  stepEl.textContent = "Step " + (step + 1) + " / " + STEPS.length;
+  titleEl.textContent = s.title;
+  bodyEl.textContent = s.body;
+  prevBtn.style.display = step === 0 ? "none" : "inline-block";
+  nextBtn.textContent = step === STEPS.length - 1 ? "Start drawing!" : "Next";
 
-    var targetEl = s.target ? document.querySelector(s.target) : null;
+  var targetEl = s.target ? document.querySelector(s.target) : null;
 
-    // Auto-scroll neu element nam ngoai man hinh
-    if (targetEl && targetEl.getBoundingClientRect) {
-      var tr = targetEl.getBoundingClientRect();
-      var vw = window.innerWidth, vh = window.innerHeight;
-      if (tr.left < 20 || tr.right > vw - 20 || tr.top < 20 || tr.bottom > vh - 20) {
-        targetEl.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
-        scrollTimer = setTimeout(function() { scrollTimer = null; showStep(step); }, 400);
-        return;
-      }
-    }
-
-    var vpTop = 0, vpLeft = 0, vpW = window.innerWidth, vpH = window.innerHeight;
-    if (window.visualViewport) {
-      vpTop = window.visualViewport.offsetTop;
-      vpLeft = window.visualViewport.offsetLeft;
-      vpW = window.visualViewport.width;
-      vpH = window.visualViewport.height;
-    }
-    var margin = 10;
-    tooltip.style.left = "0px"; tooltip.style.top = "0px";
-    tooltip.style.maxWidth = "320px";
-    var tw = tooltip.offsetWidth, th = tooltip.offsetHeight;
-    var maxTW = Math.min(320, vpW - margin * 2);
-    if (tw > maxTW) {
-      tooltip.style.maxWidth = maxTW + "px";
-      tw = tooltip.offsetWidth; th = tooltip.offsetHeight;
-    }
-
-    if (!targetEl) {
-      highlight.style.display = "none"; arrow.style.display = "none";
-      tooltip.style.left = clamp(vpLeft + (vpW - tw) / 2, vpLeft + margin, vpLeft + vpW - tw - margin) + "px";
-      tooltip.style.top = clamp(vpTop + (vpH - th) / 2, vpTop + margin, vpTop + vpH - th - margin) + "px";
+  // Auto-scroll
+  if (targetEl && targetEl.getBoundingClientRect) {
+    var tr = targetEl.getBoundingClientRect();
+    var vw = window.innerWidth, vh = window.innerHeight;
+    if (tr.left < 20 || tr.right > vw - 20 || tr.top < 20 || tr.bottom > vh - 20) {
+      targetEl.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+      scrollTimer = setTimeout(function() { scrollTimer = null; showStep(step); }, 400);
       return;
     }
-
-    var r = targetEl.getBoundingClientRect();
-    highlight.style.display = "block";
-    highlight.style.left = (r.left - 4) + "px";
-    highlight.style.top = (r.top - 4) + "px";
-    highlight.style.width = Math.max(0, r.width + 8) + "px";
-    highlight.style.height = Math.max(0, r.height + 8) + "px";
-
-    var tl, tt, ax1, ay1, ax2, ay2, gap = 36;
-    if (r.bottom + gap + th + margin <= vpTop + vpH) {
-      tt = r.bottom + gap;
-      tl = clamp(r.left + r.width / 2 - tw / 2, vpLeft + margin, vpLeft + vpW - tw - margin);
-      ax1 = r.left + r.width / 2; ay1 = r.bottom + 4;
-      ax2 = clamp(ax1, tl + 8, tl + tw - 8); ay2 = tt - 6;
-    } else if (r.top - gap - th - margin >= vpTop) {
-      tt = r.top - gap - th;
-      tl = clamp(r.left + r.width / 2 - tw / 2, vpLeft + margin, vpLeft + vpW - tw - margin);
-      ax1 = r.left + r.width / 2; ay1 = r.top - 4;
-      ax2 = clamp(ax1, tl + 8, tl + tw - 8); ay2 = tt + th + 6;
-    } else if (r.right + gap + tw + margin <= vpLeft + vpW) {
-      tl = r.right + gap;
-      tt = clamp(r.top + r.height / 2 - th / 2, vpTop + margin, vpTop + vpH - th - margin);
-      ax1 = r.right + 4; ay1 = r.top + r.height / 2;
-      ax2 = tl - 6; ay2 = clamp(ay1, tt + 8, tt + th - 8);
-    } else if (r.left - gap - tw - margin >= vpLeft) {
-      tl = r.left - gap - tw;
-      tt = clamp(r.top + r.height / 2 - th / 2, vpTop + margin, vpTop + vpH - th - margin);
-      ax1 = r.left - 4; ay1 = r.top + r.height / 2;
-      ax2 = tl + tw + 6; ay2 = clamp(ay1, tt + 8, tt + th - 8);
-    } else {
-      highlight.style.display = "none"; arrow.style.display = "none";
-      tooltip.style.left = clamp(vpLeft + (vpW - tw) / 2, vpLeft + margin, vpLeft + vpW - tw - margin) + "px";
-      tooltip.style.top = clamp(vpTop + (vpH - th) / 2, vpTop + margin, vpTop + vpH - th - margin) + "px";
-      return;
-    }
-
-    tl = clamp(tl, vpLeft + margin, Math.max(vpLeft + margin, vpLeft + vpW - tw - margin));
-    tt = clamp(tt, vpTop + margin, Math.max(vpTop + margin, vpTop + vpH - th - margin));
-    tooltip.style.left = tl + "px";
-    tooltip.style.top = tt + "px";
-    arrow.style.display = "block";
-    arrowLine.setAttribute("x1", ax1); arrowLine.setAttribute("y1", ay1);
-    arrowLine.setAttribute("x2", ax2); arrowLine.setAttribute("y2", ay2);
   }
+
+  var vpTop = 0, vpLeft = 0, vpW = window.innerWidth, vpH = window.innerHeight;
+  if (window.visualViewport) {
+    vpTop = window.visualViewport.offsetTop;
+    vpLeft = window.visualViewport.offsetLeft;
+    vpW = window.visualViewport.width;
+    vpH = window.visualViewport.height;
+  }
+
+  // Fix SVG toa do 1:1 voi pixel man hinh
+  arrow.setAttribute("viewBox", "0 0 " + vpW + " " + vpH);
+
+  var margin = 10;
+  tooltip.style.left = "0px"; tooltip.style.top = "0px";
+  tooltip.style.maxWidth = "320px";
+  var tw = tooltip.offsetWidth, th = tooltip.offsetHeight;
+  var maxTW = Math.min(320, vpW - margin * 2);
+  if (tw > maxTW) {
+    tooltip.style.maxWidth = maxTW + "px";
+    tw = tooltip.offsetWidth; th = tooltip.offsetHeight;
+  }
+
+  if (!targetEl) {
+    highlight.style.display = "none";
+    arrow.style.display = "none";
+    if (backdrop) backdrop.style.background = "rgba(0,0,0,0.75)"; // Lam toi toan bo
+    tooltip.style.left = clamp(vpLeft + (vpW - tw) / 2, vpLeft + margin, vpLeft + vpW - tw - margin) + "px";
+    tooltip.style.top = clamp(vpTop + (vpH - th) / 2, vpTop + margin, vpTop + vpH - th - margin) + "px";
+    return;
+  }
+
+  // Co target: Backdrop trong suot, highlight se dung box-shadow de lam toi phan con lai
+  if (backdrop) backdrop.style.background = "transparent";
+
+  var r = targetEl.getBoundingClientRect();
+  highlight.style.display = "block";
+  highlight.style.left = (r.left - 6) + "px";
+  highlight.style.top = (r.top - 6) + "px";
+  highlight.style.width = Math.max(0, r.width + 12) + "px";
+  highlight.style.height = Math.max(0, r.height + 12) + "px";
+
+  var tl, tt, ax1, ay1, ax2, ay2, gap = 36;
+  if (r.bottom + gap + th + margin <= vpTop + vpH) {
+    tt = r.bottom + gap;
+    tl = clamp(r.left + r.width / 2 - tw / 2, vpLeft + margin, vpLeft + vpW - tw - margin);
+    ax1 = r.left + r.width / 2; ay1 = r.bottom + 6;
+    ax2 = clamp(ax1, tl + 8, tl + tw - 8); ay2 = tt - 6;
+  } else if (r.top - gap - th - margin >= vpTop) {
+    tt = r.top - gap - th;
+    tl = clamp(r.left + r.width / 2 - tw / 2, vpLeft + margin, vpLeft + vpW - tw - margin);
+    ax1 = r.left + r.width / 2; ay1 = r.top - 6;
+    ax2 = clamp(ax1, tl + 8, tl + tw - 8); ay2 = tt + th + 6;
+  } else if (r.right + gap + tw + margin <= vpLeft + vpW) {
+    tl = r.right + gap;
+    tt = clamp(r.top + r.height / 2 - th / 2, vpTop + margin, vpTop + vpH - th - margin);
+    ax1 = r.right + 6; ay1 = r.top + r.height / 2;
+    ax2 = tl - 6; ay2 = clamp(ay1, tt + 8, tt + th - 8);
+  } else if (r.left - gap - tw - margin >= vpLeft) {
+    tl = r.left - gap - tw;
+    tt = clamp(r.top + r.height / 2 - th / 2, vpTop + margin, vpTop + vpH - th - margin);
+    ax1 = r.left - 6; ay1 = r.top + r.height / 2;
+    ax2 = tl + tw + 6; ay2 = clamp(ay1, tt + 8, tt + th - 8);
+  } else {
+    highlight.style.display = "none";
+    arrow.style.display = "none";
+    if (backdrop) backdrop.style.background = "rgba(0,0,0,0.75)";
+    tooltip.style.left = clamp(vpLeft + (vpW - tw) / 2, vpLeft + margin, vpLeft + vpW - tw - margin) + "px";
+    tooltip.style.top = clamp(vpTop + (vpH - th) / 2, vpTop + margin, vpTop + vpH - th - margin) + "px";
+    return;
+  }
+
+  tl = clamp(tl, vpLeft + margin, Math.max(vpLeft + margin, vpLeft + vpW - tw - margin));
+  tt = clamp(tt, vpTop + margin, Math.max(vpTop + margin, vpTop + vpH - th - margin));
+  tooltip.style.left = tl + "px";
+  tooltip.style.top = tt + "px";
+  arrow.style.display = "block";
+  
+  if (isNaN(ax1) || isNaN(ay1) || isNaN(ax2) || isNaN(ay2)) {
+      arrow.style.display = "none"; return;
+  }
+  arrowLine.setAttribute("x1", ax1.toFixed(1)); arrowLine.setAttribute("y1", ay1.toFixed(1));
+  arrowLine.setAttribute("x2", ax2.toFixed(1)); arrowLine.setAttribute("y2", ay2.toFixed(1));
+}
 
   function start(force) {
     var params = new URLSearchParams(location.search);
