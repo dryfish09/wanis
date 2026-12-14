@@ -406,24 +406,54 @@ body.tour-active #tourOverlay { display: block !important; }
 
   function showStep(step) {
     if (step < 0) step = 0;
-    if (step >= TOUR_STEPS.length) { end(); return; }
+    if (step >= STEPS.length) { end(); return; }
     currentStep = step;
-    var s = TOUR_STEPS[step];
-    var overlay = $("tourOverlay"), tooltip = $("tourTooltip"), highlight = $("tourHighlight");
-    var arrow = $("tourArrow"), arrowLine = $("tourArrowLine");
-    var stepEl = $("tourStep"), titleEl = $("tourTitle"), bodyEl = $("tourBody");
+    var s = STEPS[step];
+    var overlay = $("tourOverlay"), tooltip = $("tourTooltip");
+    var highlight = $("tourHighlight"), arrow = $("tourArrow");
+    var arrowLine = $("tourArrowLine"), stepEl = $("tourStep");
+    var titleEl = $("tourTitle"), bodyEl = $("tourBody");
     var prevBtn = $("tourPrev"), nextBtn = $("tourNext");
-    if (!overlay || !tooltip) { console.warn("Tour overlay missing"); return; }
+    if (!overlay || !tooltip) return;
 
-    overlay.style.display = "block";
+    // Huy timeout cu neu dang chuyen buoc lien tuc
+    if (window.__wanisTourScrollTimer) {
+      clearTimeout(window.__wanisTourScrollTimer);
+      window.__wanisTourScrollTimer = null;
+    }
+
+    document.body.classList.add('tour-active');
+    overlay.style.setProperty('display', 'block', 'important');
+    overlay.style.setProperty('pointer-events', 'auto', 'important');
+    overlay.style.setProperty('visibility', 'visible', 'important');
+    overlay.style.setProperty('opacity', '1', 'important');
+    overlay.style.setProperty('z-index', '1000000', 'important');
     tooltip.style.display = "block";
-    stepEl.textContent = "Step " + (step + 1) + " / " + TOUR_STEPS.length;
+
+    stepEl.textContent = "Step " + (step + 1) + " / " + STEPS.length;
     titleEl.textContent = s.title;
     bodyEl.textContent = s.body;
     prevBtn.style.display = step === 0 ? "none" : "inline-block";
-    nextBtn.textContent = step === TOUR_STEPS.length - 1 ? "Start drawing!" : "Next";
+    nextBtn.textContent = step === STEPS.length - 1 ? "Start drawing!" : "Next";
 
-    // Viewport bounds (visualViewport khi co ban phim / thanh dia chi dong)
+    var targetEl = s.target ? document.querySelector(s.target) : null;
+    
+    // AUTO SCROLL: Tu dong cuon neu element nam ngoai vung nhin thay
+    if (targetEl && targetEl.getBoundingClientRect) {
+      var tr = targetEl.getBoundingClientRect();
+      var vw = window.innerWidth, vh = window.innerHeight;
+      // Kiem tra xem co bi khuat ben phai/trai/tren/duoi khong (margin 20px)
+      if (tr.left < 20 || tr.right > vw - 20 || tr.top < 20 || tr.bottom > vh - 20) {
+        targetEl.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+        // Doi 400ms cho animation cuon chay xong roi moi ve lai tooltip
+        window.__wanisTourScrollTimer = setTimeout(function() {
+          window.__wanisTourScrollTimer = null;
+          showStep(step);
+        }, 400);
+        return; // Thoat som, ko ve sai vi tri
+      }
+    }
+
     var vpTop = 0, vpLeft = 0, vpW = window.innerWidth, vpH = window.innerHeight;
     if (window.visualViewport) {
       vpTop = window.visualViewport.offsetTop;
@@ -432,29 +462,19 @@ body.tour-active #tourOverlay { display: block !important; }
       vpH = window.visualViewport.height;
     }
     var margin = 10;
-
-    // Reset de measure
-    tooltip.style.left = "0px";
-    tooltip.style.top = "0px";
+    tooltip.style.left = "0px"; tooltip.style.top = "0px";
     tooltip.style.maxWidth = "320px";
-    var tw = tooltip.offsetWidth;
-    var th = tooltip.offsetHeight;
+    var tw = tooltip.offsetWidth, th = tooltip.offsetHeight;
     var maxTW = Math.min(320, vpW - margin * 2);
     if (tw > maxTW) {
       tooltip.style.maxWidth = maxTW + "px";
-      tw = tooltip.offsetWidth;
-      th = tooltip.offsetHeight;
+      tw = tooltip.offsetWidth; th = tooltip.offsetHeight;
     }
 
-    var targetEl = s.target ? document.querySelector(s.target) : null;
-
     if (!targetEl || !targetEl.getBoundingClientRect) {
-      highlight.style.display = "none";
-      arrow.style.display = "none";
-      var ctl = clamp(vpLeft + (vpW - tw) / 2, vpLeft + margin, vpLeft + vpW - tw - margin);
-      var ctt = clamp(vpTop + (vpH - th) / 2, vpTop + margin, vpTop + vpH - th - margin);
-      tooltip.style.left = ctl + "px";
-      tooltip.style.top = ctt + "px";
+      highlight.style.display = "none"; arrow.style.display = "none";
+      tooltip.style.left = clamp(vpLeft + (vpW - tw) / 2, vpLeft + margin, vpLeft + vpW - tw - margin) + "px";
+      tooltip.style.top = clamp(vpTop + (vpH - th) / 2, vpTop + margin, vpTop + vpH - th - margin) + "px";
       return;
     }
 
@@ -465,49 +485,36 @@ body.tour-active #tourOverlay { display: block !important; }
     highlight.style.width = Math.max(0, r.width + 8) + "px";
     highlight.style.height = Math.max(0, r.height + 8) + "px";
 
-    var tl, tt, ax1, ay1, ax2, ay2;
-    var gap = 36;
-
-    // 4 huong fallback + clamp
+    var tl, tt, ax1, ay1, ax2, ay2, gap = 36;
     if (r.bottom + gap + th + margin <= vpTop + vpH) {
-      // below
       tt = r.bottom + gap;
       tl = clamp(r.left + r.width / 2 - tw / 2, vpLeft + margin, vpLeft + vpW - tw - margin);
       ax1 = r.left + r.width / 2; ay1 = r.bottom + 4;
       ax2 = clamp(ax1, tl + 8, tl + tw - 8); ay2 = tt - 6;
     } else if (r.top - gap - th - margin >= vpTop) {
-      // above
       tt = r.top - gap - th;
       tl = clamp(r.left + r.width / 2 - tw / 2, vpLeft + margin, vpLeft + vpW - tw - margin);
       ax1 = r.left + r.width / 2; ay1 = r.top - 4;
       ax2 = clamp(ax1, tl + 8, tl + tw - 8); ay2 = tt + th + 6;
     } else if (r.right + gap + tw + margin <= vpLeft + vpW) {
-      // right
       tl = r.right + gap;
       tt = clamp(r.top + r.height / 2 - th / 2, vpTop + margin, vpTop + vpH - th - margin);
       ax1 = r.right + 4; ay1 = r.top + r.height / 2;
       ax2 = tl - 6; ay2 = clamp(ay1, tt + 8, tt + th - 8);
     } else if (r.left - gap - tw - margin >= vpLeft) {
-      // left
       tl = r.left - gap - tw;
       tt = clamp(r.top + r.height / 2 - th / 2, vpTop + margin, vpTop + vpH - th - margin);
       ax1 = r.left - 4; ay1 = r.top + r.height / 2;
       ax2 = tl + tw + 6; ay2 = clamp(ay1, tt + 8, tt + th - 8);
     } else {
-      // fallback center
-      highlight.style.display = "none";
-      arrow.style.display = "none";
-      var ftl = clamp(vpLeft + (vpW - tw) / 2, vpLeft + margin, vpLeft + vpW - tw - margin);
-      var ftt = clamp(vpTop + (vpH - th) / 2, vpTop + margin, vpTop + vpH - th - margin);
-      tooltip.style.left = ftl + "px";
-      tooltip.style.top = ftt + "px";
+      highlight.style.display = "none"; arrow.style.display = "none";
+      tooltip.style.left = clamp(vpLeft + (vpW - tw) / 2, vpLeft + margin, vpLeft + vpW - tw - margin) + "px";
+      tooltip.style.top = clamp(vpTop + (vpH - th) / 2, vpTop + margin, vpTop + vpH - th - margin) + "px";
       return;
     }
 
-    // Final safety clamp
     tl = clamp(tl, vpLeft + margin, Math.max(vpLeft + margin, vpLeft + vpW - tw - margin));
     tt = clamp(tt, vpTop + margin, Math.max(vpTop + margin, vpTop + vpH - th - margin));
-
     tooltip.style.left = tl + "px";
     tooltip.style.top = tt + "px";
     arrow.style.display = "block";
