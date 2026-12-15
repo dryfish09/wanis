@@ -1,9 +1,9 @@
 /* WAnis polyfills for older browsers (ES5-safe)
- * Chạy trước wanis.js để đảm bảo các tính năng ES2022 có sẵn.
- * Không sửa gì nếu trình duyệt đã hỗ trợ.
+ * Chay truoc wanis.js. Track polyfill da apply vao window.__wanisPolyfills.
  */
 (function () {
   "use strict";
+  window.__wanisPolyfills = window.__wanisPolyfills || [];
 
   // Object.hasOwn(obj, key) - ES2022
   if (typeof Object.hasOwn !== "function") {
@@ -13,6 +13,9 @@
       }
       return Object.prototype.hasOwnProperty.call(Object(obj), key);
     };
+    window.__wanisPolyfills.push(["Object.hasOwn", true]);
+  } else {
+    window.__wanisPolyfills.push(["Object.hasOwn", false]);
   }
 
   // Array.prototype.at(n) - ES2022
@@ -24,12 +27,14 @@
         if (idx < 0 || idx >= len) return undefined;
         return this[idx];
       },
-      writable: true,
-      configurable: true
+      writable: true, configurable: true
     });
+    window.__wanisPolyfills.push(["Array.at", true]);
+  } else {
+    window.__wanisPolyfills.push(["Array.at", false]);
   }
 
-  // String.prototype.at(n) - ES2022 (it nua, cho chac)
+  // String.prototype.at(n)
   if (typeof String.prototype.at !== "function") {
     Object.defineProperty(String.prototype, "at", {
       value: function (n) {
@@ -38,27 +43,26 @@
         if (idx < 0 || idx >= len) return undefined;
         return this.charAt(idx);
       },
-      writable: true,
-      configurable: true
+      writable: true, configurable: true
     });
+    window.__wanisPolyfills.push(["String.at", true]);
+  } else {
+    window.__wanisPolyfills.push(["String.at", false]);
   }
 
   // Error.cause - ES2022
-  // Khong the polyfill hoan hao constructor built-in, nhung co the gan cause
-  // cho instance sau khi tao. WAnis chi doc err.cause de debug -> du dung.
   try {
     var testErr = new Error("x", { cause: 1 });
-    if (testErr.cause !== 1) {
+    if (testErr.cause === 1) {
+      window.__wanisPolyfills.push(["Error.cause", false]);
+    } else {
       var NativeError = Error;
       var PatchedError = function (msg, opts) {
         var e = new NativeError(msg);
         if (opts && typeof opts === "object" && "cause" in opts) {
           try {
             Object.defineProperty(e, "cause", {
-              value: opts.cause,
-              writable: true,
-              configurable: true,
-              enumerable: false
+              value: opts.cause, writable: true, configurable: true, enumerable: false
             });
           } catch (_) {
             e.cause = opts.cause;
@@ -69,21 +73,23 @@
       PatchedError.prototype = NativeError.prototype;
       try { PatchedError.captureStackTrace = NativeError.captureStackTrace; } catch (_) {}
       window.Error = PatchedError;
+      window.__wanisPolyfills.push(["Error.cause", true]);
     }
   } catch (_) {
-    // Neu tao Error voi options khong throw, browser da ho tro (hoac khong the polyfill).
-    // Bo qua - WAnis khong bat buoc phai co cause.
+    window.__wanisPolyfills.push(["Error.cause", false]);
   }
 
-  // structuredClone - Chrome 98+ (tranh crash tren may cu)
+  // structuredClone - Chrome 98+
   if (typeof window.structuredClone !== "function") {
     window.structuredClone = function (value) {
-      // Fallback: JSON cho plain object/array. WAnis chi clone commands[] (plain data).
       return JSON.parse(JSON.stringify(value));
     };
+    window.__wanisPolyfills.push(["structuredClone", true]);
+  } else {
+    window.__wanisPolyfills.push(["structuredClone", false]);
   }
 
-  // Array.prototype.findLast / findLastIndex - ES2023 (an toan de them)
+  // Array.prototype.findLast / findLastIndex
   if (typeof Array.prototype.findLast !== "function") {
     Object.defineProperty(Array.prototype, "findLast", {
       value: function (predicate, thisArg) {
@@ -94,6 +100,9 @@
       },
       writable: true, configurable: true
     });
+    window.__wanisPolyfills.push(["Array.findLast", true]);
+  } else {
+    window.__wanisPolyfills.push(["Array.findLast", false]);
   }
   if (typeof Array.prototype.findLastIndex !== "function") {
     Object.defineProperty(Array.prototype, "findLastIndex", {
@@ -105,9 +114,12 @@
       },
       writable: true, configurable: true
     });
+    window.__wanisPolyfills.push(["Array.findLastIndex", true]);
+  } else {
+    window.__wanisPolyfills.push(["Array.findLastIndex", false]);
   }
 
-  // toSorted / toReversed / with - ES2023 (chi them neu thieu)
+  // toReversed / toSorted
   if (typeof Array.prototype.toReversed !== "function") {
     Object.defineProperty(Array.prototype, "toReversed", {
       value: function () {
@@ -117,6 +129,9 @@
       },
       writable: true, configurable: true
     });
+    window.__wanisPolyfills.push(["Array.toReversed", true]);
+  } else {
+    window.__wanisPolyfills.push(["Array.toReversed", false]);
   }
   if (typeof Array.prototype.toSorted !== "function") {
     Object.defineProperty(Array.prototype, "toSorted", {
@@ -127,5 +142,8 @@
       },
       writable: true, configurable: true
     });
+    window.__wanisPolyfills.push(["Array.toSorted", true]);
+  } else {
+    window.__wanisPolyfills.push(["Array.toSorted", false]);
   }
 })();
