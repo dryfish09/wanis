@@ -371,10 +371,23 @@ function compactCommand(cmd) {
   switch (cmd.type) {
     case 'pen':
     case 'eraser': {
+      const raw = cmd.points || [];
+      // Loc diem qua sat nhau (<1.2px) de giam size
+      const filtered = [];
+      for (let i = 0; i < raw.length; i++) {
+        const p = raw[i];
+        if (filtered.length === 0) { filtered.push(p); continue; }
+        const prev = filtered[filtered.length - 1];
+        if (Math.hypot(p.x - prev.x, p.y - prev.y) >= 1.2) filtered.push(p);
+      }
+      // Simplify manh hon (1.8px) chi khi dong goi
+      const simp = simplifyPts(filtered, 1.8);
       const flat = [];
-      for (const p of simplifyPts(cmd.points, 0.8)) flat.push(Math.round(p.x), Math.round(p.y));
-      return [cmd.type === 'pen' ? 'p' : 'e', cmd.color, Math.round(cmd.size), flat,
-              cmd.smoothLevel != null ? cmd.smoothLevel : 1];
+      for (const p of simp) flat.push(Math.round(p.x), Math.round(p.y));
+      const arr = [cmd.type === 'pen' ? 'p' : 'e', cmd.color, Math.round(cmd.size), flat];
+      // Chi them smoothLevel khi != 1 (mac dinh)
+      if (cmd.smoothLevel != null && cmd.smoothLevel !== 1) arr.push(cmd.smoothLevel);
+      return arr;
     }
     case 'line':
       return ['l', cmd.color, Math.round(cmd.size), Math.round(cmd.x1), Math.round(cmd.y1), Math.round(cmd.x2), Math.round(cmd.y2)];
@@ -2224,7 +2237,7 @@ function endDraw() {
     }
     pushUndo();
     if (liveStroke.straight && liveStroke.points.length > 1) liveStroke.points = [liveStroke.points[0], liveStroke.points.at(-1)];
-    liveStroke.points = simplifyPts(liveStroke.points, 0.6);
+    liveStroke.points = simplifyPts(liveStroke.points, 1.2);
     
     // Tinh outline 1 lan duy nhat va luu vao command
     if (liveStroke.points.length > 1 && pfGetStroke) {
