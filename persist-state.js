@@ -40,9 +40,24 @@
       try {
         var tx = db.transaction(STORE, "readwrite");
         tx.objectStore(STORE).put(value, key);
-        tx.oncomplete = function () { resolve(true); };
-        tx.onerror = function () { resolve(false); };
-      } catch (_) { resolve(false); }
+        tx.oncomplete = function () { resolve({ ok: true }); };
+        tx.onerror = function () {
+          var err = tx.error;
+          if (err && err.name === "QuotaExceededError") {
+            resolve({ ok: false, quota: true });
+          } else {
+            resolve({ ok: false, error: err });
+          }
+        };
+        tx.onabort = function () {
+          var err = tx.error;
+          if (err && err.name === "QuotaExceededError") {
+            resolve({ ok: false, quota: true });
+          } else {
+            resolve({ ok: false, error: err });
+          }
+        };
+      } catch (_) { resolve({ ok: false }); }
     });
   }
   function dbDel(key) {
