@@ -1,0 +1,13 @@
+{
+  "name": "WAnis - Web Animate Studio",
+  "short_name": "WAnis",
+  "description": "Free browser-based animation studio",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#161b22",
+  "theme_color": "#161b22",
+  "icons": [
+    { "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}
