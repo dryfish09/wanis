@@ -219,7 +219,7 @@ function strokeAddRaw(pos) {
   const lvl = STROKE_LEVELS[smoothLevel] || STROKE_LEVELS[1];
 
   const pts = liveStroke.points;
-  const prev = pts[pts.length - 1];
+  const prev = pts.at(-1);
 
   // Bo loc: Neu diem moi nhay qua xa ( > 100px ) thi coi nhu loi cam ung, bo qua
   if (prev) {
@@ -457,7 +457,7 @@ async function decodeProject(hash) {
   let prefix, b64;
   if (hash.startsWith('gz.')) { prefix = 'gz'; b64 = hash.slice(3); }
   else if (hash.startsWith('raw.')) { prefix = 'raw'; b64 = hash.slice(4); }
-  else throw new Error('Unknown format');
+  else throw new Error('Unknown format', { cause: e });
   const b64Std = b64.replace(/-/g, '+').replace(/_/g, '/');
   const bin = atob(b64Std);
   const bytes = new Uint8Array(bin.length);
@@ -501,9 +501,9 @@ async function uploadToPaste(payload) {
           headers: { 'Content-Type': 'text/plain;charset=utf-8' },
           signal: AbortSignal.timeout(UPLOAD_TIMEOUT_MS)
         });
-        if (!res.ok) throw new Error('HTTP ' + res.status);
+        if (!res.ok) throw new Error('HTTP ' + res.status, { cause: e });
         const j = await res.json();
-        if (!j || !j.key) throw new Error('No key');
+        if (!j || !j.key) throw new Error('No key', { cause: e });
         return 'https://api.pastes.dev/' + j.key;
       }
     },
@@ -516,9 +516,9 @@ async function uploadToPaste(payload) {
           body: 'content=' + encodeURIComponent(payload),
           signal: AbortSignal.timeout(UPLOAD_TIMEOUT_MS)
         });
-        if (!res.ok) throw new Error('HTTP ' + res.status);
+        if (!res.ok) throw new Error('HTTP ' + res.status, { cause: e });
         const j = await res.json();
-        if (!j || !j.success) throw new Error('Upload failed');
+        if (!j || !j.success) throw new Error('Upload failed', { cause: e });
         return j.raw || j.url;
       }
     },
@@ -534,9 +534,9 @@ async function uploadToPaste(payload) {
           body: form,
           signal: AbortSignal.timeout(UPLOAD_TIMEOUT_MS)
         });
-        if (!res.ok) throw new Error('HTTP ' + res.status);
+        if (!res.ok) throw new Error('HTTP ' + res.status, { cause: e });
         const text = (await res.text()).trim();
-        if (!/^https?:\/\//.test(text)) throw new Error('Bad url: ' + text.slice(0, 80));
+        if (!/^https?:\/\//.test(text)) throw new Error('Bad url: ' + text.slice(0, 80), { cause: e });
         return text;
       }
     },
@@ -551,9 +551,9 @@ async function uploadToPaste(payload) {
           body: form,
           signal: AbortSignal.timeout(UPLOAD_TIMEOUT_MS)
         });
-        if (!res.ok) throw new Error('HTTP ' + res.status);
+        if (!res.ok) throw new Error('HTTP ' + res.status, { cause: e });
         const text = (await res.text()).trim();
-        if (!/^https?:\/\//.test(text)) throw new Error('Bad url: ' + text.slice(0, 80));
+        if (!/^https?:\/\//.test(text)) throw new Error('Bad url: ' + text.slice(0, 80), { cause: e });
         return text;
       }
     }
@@ -568,7 +568,7 @@ async function uploadToPaste(payload) {
       errors.push(s.name + ': ' + (e && e.message ? e.message : e));
     }
   }
-  throw new Error('All upload services failed:\n' + errors.join('\n'));
+  throw new Error('All upload services failed:\n' + errors.join('\n'), { cause: e });
 }
 
 async function fetchFromPaste(url) {
@@ -589,7 +589,7 @@ async function fetchFromPaste(url) {
 
   const tryFetch = async (u) => {
     const res = await fetch(u, { headers: { Accept: 'text/plain,*/*' } });
-    if (!res.ok) throw new Error('HTTP ' + res.status);
+    if (!res.ok) throw new Error('HTTP ' + res.status, { cause: e });
     let text = await res.text();
     // Mot so service boc text trong JSON
     if (text.trim().startsWith('{')) {
@@ -625,7 +625,7 @@ async function fetchFromPaste(url) {
     }
   }
 
-  throw new Error('Could not fetch paste from ' + url + ' (CORS blocked, all proxies failed). Try manual import.');
+  throw new Error('Could not fetch paste from ' + url + ' (CORS blocked, all proxies failed). Try manual import.', { cause: e });
 }
 
 async function copyTextToClipboard(text) {
@@ -859,12 +859,12 @@ async function importFromEncoded(encoded, opts) {
 
   onProgress(5, 'Validating input…');
   if (typeof encoded !== 'string' || !encoded.trim()) {
-    throw new Error('Input is empty. Paste encoded data, choose a file, or provide a URL.');
+    throw new Error('Input is empty. Paste encoded data, choose a file, or provide a URL.', { cause: e });
   }
   const trimmed = encoded.trim();
   if (!trimmed.startsWith('gz.') && !trimmed.startsWith('raw.')) {
     const preview = trimmed.slice(0, 40).replace(/\s+/g, ' ');
-    throw new Error('Data does not start with "gz." or "raw." — it may be corrupted or truncated. Preview: "' + preview + (trimmed.length > 40 ? '…' : '') + '"');
+    throw new Error('Data does not start with "gz." or "raw." — it may be corrupted or truncated. Preview: "' + preview + (trimmed.length > 40 ? '…' : '') + '"', { cause: e });
   }
 
   onProgress(15, 'Decoding base64…');
@@ -888,16 +888,16 @@ async function importFromEncoded(encoded, opts) {
 
   onProgress(40, 'Validating project structure…');
   if (!proj || typeof proj !== 'object') {
-    throw new Error('Decoded project is not an object (got ' + (proj === null ? 'null' : typeof proj) + ').');
+    throw new Error('Decoded project is not an object (got ' + (proj === null ? 'null' : typeof proj) + ').', { cause: e });
   }
   if (!Array.isArray(proj.frames)) {
-    throw new Error('Project has no "frames" array. Got keys: ' + Object.keys(proj).join(', '));
+    throw new Error('Project has no "frames" array. Got keys: ' + Object.keys(proj).join(', '), { cause: e });
   }
   if (proj.frames.length === 0) {
-    throw new Error('Project has 0 frames — nothing to import.');
+    throw new Error('Project has 0 frames — nothing to import.', { cause: e });
   }
   if (proj.frames.length > 500) {
-    throw new Error('Too many frames (max 500).');
+    throw new Error('Too many frames (max 500).', { cause: e });
   }
 
   onProgress(55, 'Sanitizing ' + proj.frames.length + ' frames…');
@@ -948,7 +948,7 @@ async function importFromEncoded(encoded, opts) {
       projectOrder = projectOrder.filter(x => x !== id);
       persistAll();
     } catch (_) {}
-    throw new Error('Project registered but could not be opened for rendering: ' + e.message);
+    throw new Error('Project registered but could not be opened for rendering: ' + e.message, { cause: _ });
   }
 
   onProgress(100, 'Done!');
@@ -1630,7 +1630,7 @@ function applyCommand(cmd, c) {
             const mx = (pts[i].x + pts[i + 1].x) / 2, my = (pts[i].y + pts[i + 1].y) / 2;
             c.quadraticCurveTo(pts[i].x, pts[i].y, mx, my);
           }
-          const a = pts[pts.length - 2], b = pts[pts.length - 1];
+          const a = pts.at(-2), b = pts.at(-1);
           c.quadraticCurveTo(a.x, a.y, b.x, b.y);
         }
         c.stroke();
@@ -2207,7 +2207,7 @@ function endDraw() {
       lastRawPos = null;
     }
     pushUndo();
-    if (liveStroke.straight && liveStroke.points.length > 1) liveStroke.points = [liveStroke.points[0], liveStroke.points[liveStroke.points.length - 1]];
+    if (liveStroke.straight && liveStroke.points.length > 1) liveStroke.points = [liveStroke.points[0], liveStroke.points.at(-1)];
     liveStroke.points = simplifyPts(liveStroke.points, 0.6);
     
     // Tinh outline 1 lan duy nhat va luu vao command
@@ -2263,7 +2263,7 @@ function redo() {
   frames[currentFrame].invalidate();
   renderCurrentFrame();
   const diff = next.length - beforeLen;
-  if (diff === 1) flashStatus('Redid ' + cmdTypeLabel(next[next.length-1].type));
+  if (diff === 1) flashStatus('Redid ' + cmdTypeLabel(next.at(-1).type));
   else if (diff > 1) flashStatus('Redid ' + diff + ' actions');
   else flashStatus('Redo');
 }
@@ -2732,7 +2732,7 @@ async function exportMP4(quick) {
       modalText.textContent = ext.toUpperCase() + ' frame ' + (i+1) + ' / ' + frames.length + '… ' + pct + '%';
     }
     await output.finalize();
-    if (!output.target.buffer) throw new Error('No output buffer');
+    if (!output.target.buffer) throw new Error('No output buffer', { cause: err });
     return new Blob([output.target.buffer], { type: mimeType });
   }
   try {
@@ -2780,7 +2780,7 @@ async function exportZIP(quick) {
     let n = 0;
     for (let i = 0; i < frames.length; i++) {
       const png = await new Promise(res => frames[i].getRaster().toBlob(res, 'image/png'));
-      if (!png) throw new Error('Could not encode frame ' + (i + 1));
+      if (!png) throw new Error('Could not encode frame ' + (i + 1), { cause: err });
       const bytes = new Uint8Array(await png.arrayBuffer());
       for (let k = 0; k < frames[i].holdDuration; k++) { n++; files['frame_' + String(n).padStart(digits, '0') + '.png'] = [bytes, { level: 0 }]; }
       const pct = Math.round(((i + 1) / frames.length) * 100);
@@ -3344,21 +3344,21 @@ document.getElementById('importSubmitBtn').onclick = async () => {
 
     if (importState.tab === 'file') {
       if (!importState.file) {
-        throw new Error('No file selected. Click the drop zone to choose a .wanis file.');
+        throw new Error('No file selected. Click the drop zone to choose a .wanis file.', { cause: _ });
       }
       if (!importState.fileText) {
         stepDivs.read = ImportTracker.step('Reading file…', 'run');
-        throw new Error('File content not loaded yet — try again in a moment.');
+        throw new Error('File content not loaded yet — try again in a moment.', { cause: _ });
       }
       stepDivs.read = ImportTracker.step('Read ' + importState.file.name, 'ok');
       encoded = importState.fileText;
     } else if (importState.tab === 'paste') {
       encoded = document.getElementById('importPasteText').value;
-      if (!encoded.trim()) throw new Error('Paste area is empty. Copy the encoded data first.');
+      if (!encoded.trim()) throw new Error('Paste area is empty. Copy the encoded data first.', { cause: _ });
       stepDivs.paste = ImportTracker.step('Got pasted data (' + encoded.length + ' chars)', 'ok');
     } else if (importState.tab === 'url') {
       let url = document.getElementById('importUrlInput').value.trim();
-      if (!url) throw new Error('URL field is empty.');
+      if (!url) throw new Error('URL field is empty.', { cause: _ });
       if (url.includes('#share=')) {
         encoded = url.slice(url.indexOf('#share=') + 7);
         stepDivs.url = ImportTracker.step('Extracted #share= from URL', 'ok');
@@ -3370,7 +3370,7 @@ document.getElementById('importSubmitBtn').onclick = async () => {
           ImportTracker.updateStep(stepDivs.url, 'ok', 'Fetched ' + encoded.length + ' chars from paste');
         } catch (e) {
           ImportTracker.updateStep(stepDivs.url, 'fail', 'Fetch failed: ' + e.message);
-          throw new Error('Could not fetch paste URL: ' + e.message);
+          throw new Error('Could not fetch paste URL: ' + e.message, { cause: e });
         }
       } else if (/^https?:\/\//.test(url)) {
         stepDivs.url = ImportTracker.step('Fetching raw URL…', 'run');
@@ -3379,7 +3379,7 @@ document.getElementById('importSubmitBtn').onclick = async () => {
           ImportTracker.updateStep(stepDivs.url, 'ok', 'Fetched ' + encoded.length + ' chars');
         } catch (e) {
           ImportTracker.updateStep(stepDivs.url, 'fail', 'Fetch failed: ' + e.message);
-          throw new Error('Could not fetch URL: ' + e.message);
+          throw new Error('Could not fetch URL: ' + e.message, { cause: e });
         }
       } else {
         encoded = url;
