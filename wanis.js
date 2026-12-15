@@ -648,7 +648,11 @@ function addWanisDownloadButton(hash) {
   const b = document.createElement('button');
   b.id = 'wanisDlBtn';
   b.innerHTML = ico('floppy-disk') + ' Download .wanis file';
-  b.onclick = () => saveBlob(new Blob([hash], { type: 'text/plain' }), projectSlug() + '.wanis');
+  b.onclick = () => {
+    // Dung MIME application/octet-stream de trinh duyet/Android TV khong tu them .txt
+    // Filename van la .wanis (duoi that cua file)
+    saveBlob(new Blob([hash], { type: 'application/octet-stream' }), projectSlug() + '.wanis');
+  };
   document.getElementById('closeShareBtn').before(b);
 }
 
@@ -1478,6 +1482,18 @@ function revokeAllUrls() {
 }
 
 async function saveBlob(blob, filename) {
+  // Fix: file .wanis bi trinh duyet/Android tu them .txt neu MIME la text/plain
+  // (vi Android coi text/plain la file van ban va tu them duoi .txt)
+  if (filename && /\.wanis$/i.test(filename) && blob && blob.type === 'text/plain') {
+    blob = new Blob([blob], { type: 'application/octet-stream' });
+  }
+
+  // Fix: file .wanis bi trinh duyet/Android tu them .txt neu MIME la text/plain
+  // (vi Android coi text/plain la file van ban va tu them duoi .txt)
+  if (filename && /\.wanis$/i.test(filename) && blob && blob.type === 'text/plain') {
+    blob = new Blob([blob], { type: 'application/octet-stream' });
+  }
+
   const file = new File([blob], filename, { type: blob.type });
   // Only use the native share sheet on touch devices; desktop should just download.
   if (matchMedia('(pointer: coarse)').matches && navigator.canShare && navigator.canShare({ files: [file] })) {
