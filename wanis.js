@@ -491,58 +491,141 @@ async function decodeProject(hash) {
 }
 
 async function uploadToPaste(payload) {
-  try {
-    const res = await fetch('https://paste.rs', {
-      method: 'POST',
-      body: payload,
-      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      signal: AbortSignal.timeout(UPLOAD_TIMEOUT_MS)
-    });
-    if (res.ok) {
-      const text = (await res.text()).trim();
-      if (/^https?:\/\//.test(text)) return { url: text, service: 'paste.rs' };
+  const services = [
+    {
+      name: 'pastes.dev',
+      run: async () => {
+        const res = await fetch('https://api.pastes.dev/post', {
+          method: 'POST',
+          body: payload,
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          signal: AbortSignal.timeout(UPLOAD_TIMEOUT_MS)
+        });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const j = await res.json();
+        if (!j || !j.key) throw new Error('No key');
+        return 'https://api.pastes.dev/' + j.key;
+      }
+    },
+    {
+      name: 'mclo.gs',
+      run: async () => {
+        const res = await fetch('https://api.mclo.gs/1/log', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+          body: 'content=' + encodeURIComponent(payload),
+          signal: AbortSignal.timeout(UPLOAD_TIMEOUT_MS)
+        });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const j = await res.json();
+        if (!j || !j.success) throw new Error('Upload failed');
+        return j.raw || j.url;
+      }
+    },
+    {
+      name: 'litterbox',
+      run: async () => {
+        const form = new FormData();
+        form.append('reqtype', 'fileupload');
+        form.append('time', '72h');
+        form.append('fileToUpload', new File([payload], 'wanis.txt', { type: 'text/plain' }));
+        const res = await fetch('https://litterbox.catbox.moe/resources/internals/api.php', {
+          method: 'POST',
+          body: form,
+          signal: AbortSignal.timeout(UPLOAD_TIMEOUT_MS)
+        });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const text = (await res.text()).trim();
+        if (!/^https?:\/\//.test(text)) throw new Error('Bad url: ' + text.slice(0, 80));
+        return text;
+      }
+    },
+    {
+      name: 'catbox',
+      run: async () => {
+        const form = new FormData();
+        form.append('reqtype', 'fileupload');
+        form.append('fileToUpload', new File([payload], 'wanis.txt', { type: 'text/plain' }));
+        const res = await fetch('https://catbox.moe/user/api.php', {
+          method: 'POST',
+          body: form,
+          signal: AbortSignal.timeout(UPLOAD_TIMEOUT_MS)
+        });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const text = (await res.text()).trim();
+        if (!/^https?:\/\//.test(text)) throw new Error('Bad url: ' + text.slice(0, 80));
+        return text;
+      }
     }
-  } catch (e) { console.warn('[WAnis] paste.rs failed:', e); }
-
-  try {
-    const res = await fetch('https://dpaste.com/api/v2/', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: 'content=' + encodeURIComponent(payload) + '&syntax=text&expiry_days=7',
-      signal: AbortSignal.timeout(UPLOAD_TIMEOUT_MS)
-    });
-    if (res.ok) {
-      const text = (await res.text()).trim();
-      if (/^https?:\/\//.test(text)) return { url: text, service: 'dpaste' };
+  ];
+  const errors = [];
+  for (const s of services) {
+    try {
+      const url = await s.run();
+      return { url, service: s.name };
+    } catch (e) {
+      console.warn('[WAnis] upload ' + s.name + ' failed:', e);
+      errors.push(s.name + ': ' + (e && e.message ? e.message : e));
     }
-  } catch (e) { console.warn('[WAnis] dpaste failed:', e); }
-
-  throw new Error('Both paste services are unreachable right now');
+  }
+  throw new Error('All upload services failed:\n' + errors.join('\n'));
 }
 
 async function fetchFromPaste(url) {
-  // dpaste returns an HTML page unless we ask for the raw ".txt" version
-  if (/^https?:\/\/dpaste\.com\/[A-Za-z0-9]+\/?$/.test(url)) url = url.replace(/\/$/, '') + '.txt';
-  try {
-    const res = await fetch(url);
+  // Normalize URL sang dang raw text neu co the
+  if (/^https?:\/\/dpaste\.com\/[A-Za-z0-9]+\/?$/.test(url)) {
+    url = url.replace(/\/$/, '') + '.txt';
+  } else if (/^https?:\/\/mclo\.gs\/([A-Za-z0-9]+)\/?$/.test(url)) {
+    const id = url.match(/mclo\.gs\/([A-Za-z0-9]+)/)[1];
+    url = 'https://api.mclo.gs/1/raw/' + id;
+  } else if (/^https?:\/\/pastes\.dev\/([A-Za-z0-9_-]+)\/?$/.test(url)) {
+    const id = url.match(/pastes\.dev\/([A-Za-z0-9_-]+)/)[1];
+    url = 'https://api.pastes.dev/' + id;
+  } else if (/^https?:\/\/litterbox\.catbox\.moe\/([^\/]+)\/([^\/]+)/.test(url)) {
+    // litterbox raw URL work truc tiep
+  } else if (/^https?:\/\/files\.catbox\.moe\//.test(url)) {
+    // catbox raw URL work truc tiep
+  }
+
+  const tryFetch = async (u) => {
+    const res = await fetch(u, { headers: { Accept: 'text/plain,*/*' } });
     if (!res.ok) throw new Error('HTTP ' + res.status);
     let text = await res.text();
+    // Mot so service boc text trong JSON
     if (text.trim().startsWith('{')) {
       try {
         const j = JSON.parse(text);
         if (j.data) text = j.data;
+        else if (j.content) text = j.content;
       } catch (_) {}
     }
     return text.trim();
+  };
+
+  // 1. Direct fetch (pastes.dev, mclo.gs, litterbox, catbox deu CORS-friendly)
+  try {
+    return await tryFetch(url);
   } catch (e) {
-    console.warn('Direct fetch failed, trying CORS proxy...', e);
+    console.warn('[WAnis] Direct fetch failed:', e);
   }
 
-  const proxyUrl = 'https://api.allorigins.win/raw?url=' + encodeURIComponent(url);
-  const res = await fetch(proxyUrl);
-  if (!res.ok) throw new Error('Proxy HTTP ' + res.status);
-  let text = await res.text();
-  return text.trim();
+  // 2. Public CORS proxies (bypass)
+  const proxies = [
+    u => 'https://api.allorigins.win/raw?url=' + encodeURIComponent(u),
+    u => 'https://corsproxy.io/?url=' + encodeURIComponent(u),
+    u => 'https://api.codetabs.com/v1/proxy?quest=' + encodeURIComponent(u),
+    u => 'https://cors-anywhere.herokuapp.com/' + u  // fallback cuoi, hay bi rate limit
+  ];
+  for (const makeProxy of proxies) {
+    const pu = makeProxy(url);
+    try {
+      return await tryFetch(pu);
+    } catch (e) {
+      console.warn('[WAnis] Proxy failed: ' + pu, e);
+    }
+  }
+
+  throw new Error('Could not fetch paste from ' + url + ' (CORS blocked, all proxies failed). Try manual import.');
 }
 
 async function copyTextToClipboard(text) {
