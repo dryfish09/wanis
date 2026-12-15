@@ -1,13 +1,18 @@
 {
-  "name": "WAnis - Web Animate Studio",
+  "name": "WAnis: Pocket Animation Studio",
   "short_name": "WAnis",
-  "description": "Free browser-based animation studio",
+  "description": "Pocket Animation Studio — draw, animate, share in your browser",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "background_color": "#161b22",
   "theme_color": "#161b22",
   "icons": [
-    { "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+    {
+      "src": "icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
   ]
 }
