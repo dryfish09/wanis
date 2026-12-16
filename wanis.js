@@ -174,19 +174,10 @@ function cycleSmooth() {
 /* patch: perfect-freehand */
 // perfect-freehand is loaded at startup; until then (or if it fails) the plain curve drawing is used.
 let pfGetStroke = null;
-function fillPenOutline(c, pts, size, color, pfSmooth, pfStreamline, cmd) {
-  let o;
-  if (cmd && cmd._outline) {
-    o = cmd._outline;
-  } else {
-    const s = (pfSmooth == null) ? 0.3 : pfSmooth;
-    const st = (pfStreamline == null) ? 0.3 : pfStreamline;
-    o = pfGetStroke(pts.map(p => [p.x, p.y, 0.5]), { size, thinning: 0.5, smoothing: s, streamline: st });
-    // Chi cache neu khong phai la liveStroke dang ve
-    if (cmd && cmd !== liveStroke && o && o.length > 2) {
-      cmd._outline = o;
-    }
-  }
+function fillPenOutline(c, pts, size, color, pfSmooth, pfStreamline) {
+  const s = (pfSmooth == null) ? 0.3 : pfSmooth;
+  const st = (pfStreamline == null) ? 0.3 : pfStreamline;
+  const o = pfGetStroke(pts.map(p => [p.x, p.y, 0.5]), { size, thinning: 0.5, smoothing: s, streamline: st });
   if (!o || o.length < 3) return;
   c.beginPath();
   c.moveTo(o[0][0], o[0][1]);
@@ -206,42 +197,64 @@ function renderLiveStroke() {
   if (!liveStroke) return;
   const pts = liveStroke.points;
   if (!pts || pts.length === 0) return;
-  if (pts.length > 1 && pfGetStroke) {
-    const lvl = STROKE_LEVELS[liveStroke.smoothLevel != null ? liveStroke.smoothLevel : 1] || STROKE_LEVELS[1];
-    // KHONG cache khi dang ve - points van dang thay doi
-    fillPenOutline(ctx, pts, liveStroke.size, liveStroke.color, lvl.pfSmooth, lvl.pfStreamline, null);
+
+  // Vẽ live stroke bằng quadratic curve trực tiếp (ổn định, không phụ thuộc pf)
+  ctx.save();
+  ctx.strokeStyle = liveStroke.color;
+  ctx.fillStyle = liveStroke.color;
+  ctx.lineWidth = liveStroke.size;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+
+  if (pts.length === 1) {
+    ctx.beginPath();
+    ctx.arc(pts[0].x, pts[0].y, liveStroke.size / 2, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (pts.length === 2) {
+    ctx.beginPath();
+    ctx.moveTo(pts[0].x, pts[0].y);
+    ctx.lineTo(pts[1].x, pts[1].y);
+    ctx.stroke();
   } else {
-    applyCommand(liveStroke, ctx);
+    ctx.beginPath();
+    ctx.moveTo(pts[0].x, pts[0].y);
+    for (let i = 0; i < pts.length - 2; i++) {
+      const mx = (pts[i].x + pts[i + 1].x) / 2;
+      const my = (pts[i].y + pts[i + 1].y) / 2;
+      ctx.quadraticCurveTo(pts[i].x, pts[i].y, mx, my);
+    }
+    const a = pts[pts.length - 2];
+    const b = pts[pts.length - 1];
+    ctx.quadraticCurveTo(a.x, a.y, b.x, b.y);
+    ctx.stroke();
   }
+  ctx.restore();
 }
 function strokeAddRaw(pos) {
   if (!liveStroke) return;
   const lvl = STROKE_LEVELS[smoothLevel] || STROKE_LEVELS[1];
-
   const pts = liveStroke.points;
   const prev = pts.at(-1);
 
-  // Bo loc: Neu diem moi nhay qua xa ( > 100px ) thi coi nhu loi cam ung, bo qua
+  // Lọc điểm nhảy cóc (lỗi cảm ứng)
   if (prev) {
-    const jumpDist = Math.hypot(pos.x - prev.x, pos.y - prev.y);
-    if (jumpDist > 150) {
-      return; // Bo qua diem nhay coc
-    }
+    const d = Math.hypot(pos.x - prev.x, pos.y - prev.y);
+    if (d > 200) return;
   }
 
   smoothBuffer.push(pos);
   lastRawPos = pos;
   if (smoothBuffer.length > lvl.window) smoothBuffer.shift();
-  
   const avg = averagePoint(smoothBuffer);
-  
+
   if (!prev) {
     pts.push(avg);
     renderLiveStroke();
     return;
   }
 
-  if (Math.hypot(avg.x - prev.x, avg.y - prev.y) < lvl.dist) return;
+  // Ngưỡng dist thấp để không mất nét khi tay chậm
+  if (Math.hypot(avg.x - prev.x, avg.y - prev.y) < Math.max(0.3, lvl.dist * 0.5)) return;
   pts.push(avg);
   renderLiveStroke();
 }
@@ -323,8 +336,8 @@ function saveCurrentProject() {
   const p = projects[activeProjectId];
   p.frames = frames.map(f => ({
     commands: f.commands.map(c => {
-      if (c._outline) {
-        const { _outline, ...rest } = c;
+      if (c._unused_outline) {
+        const { _unused_outline, ...rest } = c;
         return rest;
       }
       return c;
@@ -1643,7 +1656,7 @@ function applyCommand(cmd, c) {
       if (!pts || pts.length === 0) break;
       if (pts.length > 1 && pfGetStroke) {
         const lvl = STROKE_LEVELS[cmd.smoothLevel != null ? cmd.smoothLevel : 1] || STROKE_LEVELS[1];
-        fillPenOutline(c, pts, cmd.size, cmd.color, lvl.pfSmooth, lvl.pfStreamline, cmd);
+        fillPenOutline(c, pts, cmd.size, cmd.color, lvl.pfSmooth, lvl.pfStreamline);
         break;
       }
       if (pts.length === 1) {
@@ -2242,7 +2255,7 @@ function endDraw() {
     // Tinh outline 1 lan duy nhat va luu vao command
     if (liveStroke.points.length > 1 && pfGetStroke) {
       const lvl = STROKE_LEVELS[liveStroke.smoothLevel != null ? liveStroke.smoothLevel : 1] || STROKE_LEVELS[1];
-      liveStroke._outline = pfGetStroke(liveStroke.points.map(p => [p.x, p.y, 0.5]), { 
+      liveStroke._unused_outline = pfGetStroke(liveStroke.points.map(p => [p.x, p.y, 0.5]), { 
         size: liveStroke.size, thinning: 0.5, smoothing: lvl.pfSmooth, streamline: lvl.pfStreamline 
       });
     }
@@ -3630,3 +3643,22 @@ if (document.fonts && document.fonts.load) {
   });
 }
 
+
+// ===== Đảm bảo debug panel tồn tại và không bị che =====
+(function() {
+  function ensureDebugBtn() {
+    if (document.getElementById("wanisDebugBtn")) return;
+    if (typeof window.__wanisDebugLog === "function") return; // debug.js đã chạy
+    if (document.querySelector('script[src*="debug.js"]')) return; // sẽ tự boot
+    var s = document.createElement("script");
+    s.src = "debug.js";
+    s.defer = true;
+    document.body.appendChild(s);
+  }
+  window.addEventListener("error", function() {
+    setTimeout(ensureDebugBtn, 500);
+  });
+  window.addEventListener("load", function() {
+    setTimeout(ensureDebugBtn, 1000);
+  });
+})();
