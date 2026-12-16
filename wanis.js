@@ -786,7 +786,7 @@ async function copyTextToClipboard(text) {
     ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
     document.body.appendChild(ta); ta.select();
     let ok = false;
-    try { document.execCommand('copy'); toast('Link copied! Nice. 📋', 1800); ok = true; }
+    try { document.execCommand('copy'); toast(__t('share.copied'), 1800); ok = true; }
     catch (e) { toast("Couldn't copy automatically — please select and copy manually.", 3000); }
     ta.remove();
     return ok;
