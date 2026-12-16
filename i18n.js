@@ -121,6 +121,126 @@
     }
   };
 
+  
+  // ===== Bổ sung key cho chuỗi động (toast/modal/confirm/status) =====
+  var EXTRA = {
+    en: {
+      "storage.full": "Storage is full — export something to free up space 💾",
+      "frame.needOne": "You need at least one frame 🐎",
+      "trash.empty": "Trash is empty (not saved from previous session) ✨",
+      "clipboard.empty": "Clipboard is empty (not saved from previous session) 📋",
+      "frame.copied": "Frame copied! (session only — not saved after reload) 📋",
+      "frame.pasted": "Frame pasted! 🎯",
+      "frame.restored": "Frame is back! ♻",
+      "project.deleted": "Deleted \"{0}\" 🗑️",
+      "project.created": "Created \"{0}\" — let's animate! ✨",
+      "project.renamed": "Renamed to \"{0}\" ✨",
+      "project.imported": "Imported \"{0}\"! ✨",
+      "project.opened": "Opened \"{0}\" 📂",
+      "project.deleteFail": "Couldn't delete that project 😕",
+      "status.pngDownloaded": "PNG downloaded",
+      "status.gifDownloaded": "GIF downloaded",
+      "status.zipDownloaded": "ZIP downloaded",
+      "status.filled": "Filled",
+      "status.clearedFrame": "Cleared frame 🧹",
+      "status.clearedAll": "Cleared all {0} frames 🧹",
+      "status.undo": "Undo",
+      "status.redo": "Redo",
+      "status.textAdded": "Text added",
+      "status.textMoved": "Text moved",
+      "status.dragCancelled": "Drag cancelled",
+      "status.smoothing": "Smoothing: {0}",
+      "status.canvas": "Canvas: {0} × {1}",
+      "status.picked": "Picked {0}",
+      "status.transparent": "Transparent pixel",
+      "status.pickFail": "Could not pick color",
+      "status.reset": "Reset to defaults",
+      "status.movedToTrash": "Moved to trash (session only) ♻",
+      "status.emptyRemoved": "Empty frame removed 🧧",
+      "confirm.deleteFrame": "Delete frame {0}?",
+      "confirm.deleteFrame.msg": "It has art on it! (You can undo with Alt+Z.)",
+      "confirm.deleteIt": "Delete it",
+      "confirm.deleteProject": "Delete \"{0}\"?",
+      "confirm.delete": "Delete",
+      "share.packing": "Packing your project…",
+      "share.linkReady": "Link ready! {0} KB — anyone can open it",
+      "share.copied": "Link copied! Nice. 📋",
+      "share.uploaded": "Uploaded! Share the link or scan the QR 📱",
+      "share.qrFail": "Couldn't download QR code — take a screenshot instead",
+      "share.openFirst": "Open a project first! 📂",
+      "export.popupBlocked": "Popup blocked — try Download instead 🙂",
+      "import.pasteFirst": "Paste the data first!",
+      "canvasSize.invalid": "Width and height must be between {0} and {1} pixels 📐",
+      "canvasSize.same": "Already {0} × {1} — no change needed!",
+      "canvasSize.resized": "Canvas resized to {0} × {1} 🖼️",
+      "play.needFrames": "A 1-frame animation is just a picture 😅 Add another frame!",
+      "play.preparing": "Preparing animation… {0}/{1}",
+      "modal.no": "No"
+    },
+    vi: {
+      "storage.full": "Bộ nhớ đầy — hãy xuất bớt để giải phóng chỗ 💾",
+      "frame.needOne": "Cần ít nhất một khung 🐎",
+      "trash.empty": "Thùng rác trống (không lưu sau khi tải lại) ✨",
+      "clipboard.empty": "Bộ nhớ tạm trống (không lưu sau khi tải lại) 📋",
+      "frame.copied": "Đã sao chép khung! (chỉ trong phiên — mất khi tải lại) 📋",
+      "frame.pasted": "Đã dán khung! 🎯",
+      "frame.restored": "Đã khôi phục khung! ♻",
+      "project.deleted": "Đã xoá \"{0}\" 🗑️",
+      "project.created": "Đã tạo \"{0}\" — bắt đầu vẽ thôi! ✨",
+      "project.renamed": "Đã đổi tên thành \"{0}\" ✨",
+      "project.imported": "Đã nhập \"{0}\"! ✨",
+      "project.opened": "Đã mở \"{0}\" 📂",
+      "project.deleteFail": "Không xoá được dự án 😕",
+      "status.pngDownloaded": "Đã tải PNG",
+      "status.gifDownloaded": "Đã tải GIF",
+      "status.zipDownloaded": "Đã tải ZIP",
+      "status.filled": "Đã tô",
+      "status.clearedFrame": "Đã xoá khung 🧹",
+      "status.clearedAll": "Đã xoá toàn bộ {0} khung 🧹",
+      "status.undo": "Hoàn tác",
+      "status.redo": "Làm lại",
+      "status.textAdded": "Đã thêm chữ",
+      "status.textMoved": "Đã di chuyển chữ",
+      "status.dragCancelled": "Đã huỷ kéo",
+      "status.smoothing": "Làm mượt: {0}",
+      "status.canvas": "Khung: {0} × {1}",
+      "status.picked": "Đã hút màu {0}",
+      "status.transparent": "Điểm trong suốt",
+      "status.pickFail": "Không hút được màu",
+      "status.reset": "Đã đặt lại mặc định",
+      "status.movedToTrash": "Đã chuyển vào thùng rác (chỉ phiên) ♻",
+      "status.emptyRemoved": "Đã xoá khung trống 🧧",
+      "confirm.deleteFrame": "Xoá khung {0}?",
+      "confirm.deleteFrame.msg": "Khung có nét vẽ! (Có thể hoàn tác bằng Alt+Z.)",
+      "confirm.deleteIt": "Xoá luôn",
+      "confirm.deleteProject": "Xoá \"{0}\"?",
+      "confirm.delete": "Xoá",
+      "share.packing": "Đang đóng gói dự án…",
+      "share.linkReady": "Sẵn sàng! {0} KB — ai mở cũng được",
+      "share.copied": "Đã sao chép liên kết! 📋",
+      "share.uploaded": "Đã tải lên! Chia sẻ liên kết hoặc quét mã QR 📱",
+      "share.qrFail": "Không tải được mã QR — hãy chụp màn hình",
+      "share.openFirst": "Hãy mở một dự án trước! 📂",
+      "export.popupBlocked": "Popup bị chặn — hãy bấm Tải xuống",
+      "import.pasteFirst": "Hãy dán dữ liệu trước!",
+      "canvasSize.invalid": "Rộng và cao phải trong khoảng {0} đến {1} pixel 📐",
+      "canvasSize.same": "Đã là {0} × {1} — không cần đổi!",
+      "canvasSize.resized": "Đã đổi khung thành {0} × {1} 🖼️",
+      "play.needFrames": "Hoạt hình 1 khung chỉ là ảnh tĩnh 😅 Hãy thêm khung!",
+      "play.preparing": "Đang chuẩn bị hoạt hình… {0}/{1}",
+      "modal.no": "Không"
+    }
+  };
+
+  
+  // Merge EXTRA vào DICT
+  if (typeof EXTRA === "object" && EXTRA) {
+    Object.keys(EXTRA).forEach(function (lang) {
+      if (!DICT[lang]) DICT[lang] = {};
+      Object.keys(EXTRA[lang]).forEach(function (k) { DICT[lang][k] = EXTRA[lang][k]; });
+    });
+  }
+
   var REVERSE_EN = {};
   for (var k in DICT.en) {
     if (Object.prototype.hasOwnProperty.call(DICT.en, k)) {

@@ -13,7 +13,18 @@ const MAX_CANVAS = 3000;
 const UPLOAD_TIMEOUT_MS = 15000;
 const HAS_HOVER = window.matchMedia('(hover: hover)').matches;
 const DEFAULT_FONT = 'Comic Sans MS';
-const CANVAS_FONT_FALLBACK = '"Comic Neue", cursive';
+const CANVAS_FONT_FALLBACK = '"Comic Sans MS", "Comic Neue", "Comic Sans", "Chalkboard SE", "Comic Relief", cursive, sans-serif';
+
+function __t(key, vars) {
+  if (typeof window.t === 'function') {
+    try { return window.t(key, vars); } catch (_) {}
+  }
+  return key;
+}
+function __tf(key, vars) {
+  // fallback: trả về chính key nếu chưa có i18n
+  return __t(key, vars);
+}
 let simplifyPts = pts => pts; // replaced by simplify-js once it has loaded
 
 const Storage = (() => {
@@ -167,7 +178,7 @@ function updateSmoothBtn() {
 function cycleSmooth() {
   smoothLevel = (smoothLevel + 1) % STROKE_LEVELS.length;
   updateSmoothBtn();
-  flashStatus('Smoothing: ' + STROKE_LEVELS[smoothLevel].name);
+  flashStatus(__tf('status.smoothing', [STROKE_LEVELS[smoothLevel].name]));
 }
 // Adds one raw pointer sample to the live stroke. Points are stored smoothed; the stroke is drawn as
 // quadratic curves through the midpoints, which matches how applyCommand replays it later.
@@ -769,7 +780,7 @@ async function fetchFromPaste(url) {
 }
 
 async function copyTextToClipboard(text) {
-  try { await navigator.clipboard.writeText(text); toast('Link copied! Nice. 📋', 1800); return true; }
+  try { await navigator.clipboard.writeText(text); toast(__t('share.copied'), 1800); return true; }
   catch (_) {
     const ta = document.createElement('textarea');
     ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
@@ -797,7 +808,7 @@ function addWanisDownloadButton(hash) {
 }
 
 async function shareCurrentProject() {
-  if (!activeProjectId) { toast('Open a project first! 📂', 2500); return; }
+  if (!activeProjectId) { toast(__t('share.openFirst'), 2500); return; }
   saveCurrentProject();
   const p = projects[activeProjectId];
   const modal = document.getElementById('shareModal');
@@ -806,7 +817,7 @@ async function shareCurrentProject() {
   const qrBox = document.getElementById('shareQrBox');
   const actionsEl = document.getElementById('shareActions');
 
-  status.innerHTML = ico('spinner fa-spin') + ' Packing your project…';
+  status.innerHTML = ico('spinner fa-spin') + ' ' + __t('share.packing');
   urlInput.style.display = 'none';
   urlInput.value = '';
   qrBox.style.display = 'none';
@@ -833,7 +844,7 @@ async function shareCurrentProject() {
     if (urlFits) {
       urlInput.style.display = 'block';
       urlInput.value = directUrl;
-      status.innerHTML = `${ico('circle-check')} Link ready! ${kb} KB — anyone can open it`;
+      status.innerHTML = `${ico('circle-check')} ${__tf('share.linkReady', [kb])}`;
 
       actionsEl.innerHTML = `
         <button id="copyShareUrlBtn" class="success">${ico('copy')} Copy link</button>
@@ -872,7 +883,7 @@ async function shareCurrentProject() {
           `;
           document.getElementById('copyShareUrlBtn').onclick = () => copyTextToClipboard(importUrl);
           document.getElementById('qrShareBtn').onclick = () => showQr(importUrl);
-          toast('Uploaded! Share the link or scan the QR 📱', 3000);
+          toast(__t('share.uploaded'), 3000);
         } catch (e) {
           btn.disabled = false; btn.innerHTML = ico('cloud-arrow-up') + ' Upload & get shareable link';
           status.innerHTML = ico('circle-xmark') + ' Upload failed: ' + escapeHtml(e.message) + ' — try the manual copy option';
@@ -1096,7 +1107,7 @@ async function importFromEncoded(encoded, opts) {
   }
 
   onProgress(100, 'Done!');
-  toast('Imported "' + uniqueName + '"! ✨', 3500);
+  toast(__tf('project.imported', [uniqueName]), 3500);
   return true;
 }
 
@@ -1123,7 +1134,7 @@ function showManualImportPrompt(pasteUrl, cause) {
   document.getElementById('modalButtons').innerHTML = '<button id="manualImportBtn" class="success">' + ico('file-import') + ' Import</button>';
   document.getElementById('manualImportBtn').onclick = async () => {
     const text = document.getElementById('manualImportText').value.trim();
-    if (!text) { toast('Paste the data first!', 2000); return; }
+    if (!text) { toast(__t('import.pasteFirst'), 2000); return; }
     try { await importFromEncoded(text); closeModal(); }
     catch (e) {
       console.error('[WAnis] Manual import failed:', e);
@@ -1170,14 +1181,14 @@ function submitCanvasSize() {
   let w = parseInt(document.getElementById('canvasWInput').value, 10);
   let h = parseInt(document.getElementById('canvasHInput').value, 10);
   if (isNaN(w) || isNaN(h) || w < MIN_CANVAS || h < MIN_CANVAS || w > MAX_CANVAS || h > MAX_CANVAS) {
-    toast('Width and height must be between ' + MIN_CANVAS + ' and ' + MAX_CANVAS + ' pixels 📐', 3500);
+    toast(__tf('canvasSize.invalid', [MIN_CANVAS, MAX_CANVAS]), 3500);
     return;
   }
-  if (w === CANVAS_W && h === CANVAS_H) { closeCanvasSizeModal(); toast('Already ' + w + ' × ' + h + ' — no change needed!', 2000); return; }
+  if (w === CANVAS_W && h === CANVAS_H) { closeCanvasSizeModal(); toast(__tf('canvasSize.same', [w, h]), 2000); return; }
   applyCanvasSize(w, h);
   closeCanvasSizeModal();
-  toast('Canvas resized to ' + w + ' × ' + h + ' 🖼️', 2500);
-  flashStatus('Canvas: ' + w + ' × ' + h);
+  toast(__tf('canvasSize.resized', [w, h]), 2500);
+  flashStatus(__tf('status.canvas', [w, h]));
 }
 
 function openProject(id) {
@@ -1225,7 +1236,7 @@ function createNewProject(name) {
   dirtyProjects.add(id);
   persistAll();
   openProject(id);
-  toast('Created "' + clean + '" — let\'s animate! ✨', 2400);
+  toast(__tf('project.created', [clean]), 2400);
   return id;
 }
 
@@ -1250,8 +1261,8 @@ function deleteProject(id) {
     }
     if (wasActive) { activeProjectId = null; openProject(projectOrder[0]); }
     persistAll(); renderProjectList(); updateProjectBadge();
-    toast('Deleted "' + p.name + '" 🗑️', 2400);
-  } catch (err) { toast("Couldn't delete that project 😕", 3000); }
+    toast(__tf('project.deleted', [p.name]), 2400);
+  } catch (err) { toast(__t('project.deleteFail'), 3000); }
 }
 
 function updateProjectBadge() {
@@ -1304,13 +1315,13 @@ function renderProjectList() {
       const msg = hasContent
         ? '"' + p.name + '" has ' + frameCount + ' frame(s) with art. Can\'t be undone.'
         : '"' + p.name + '" is empty — safe to delete.';
-      showConfirm('Delete "' + p.name + '"?', msg, () => deleteProject(id), 'Delete');
+      showConfirm(__tf('confirm.deleteProject', [p.name]), msg, () => deleteProject(id), __t('confirm.delete'));
     });
     item.appendChild(del);
     item.addEventListener('click', e => {
       if (del.contains(e.target) || renameBtn.contains(e.target)) return;
       closeProjectsModal();
-      if (id !== activeProjectId) { openProject(id); toast('Opened "' + p.name + '" 📂', 1800); }
+      if (id !== activeProjectId) { openProject(id); toast(__tf('project.opened', [p.name]), 1800); }
     });
     list.appendChild(item);
   });
@@ -1324,7 +1335,7 @@ function showConfirm(title, text, onYes, yesLabel, onThird, thirdLabel) {
   confirmThirdCallback = onThird || null;
   document.getElementById('confirmTitle').textContent = title;
   document.getElementById('confirmText').textContent = text;
-  document.getElementById('confirmYes').textContent = yesLabel || 'Yes';
+  document.getElementById('confirmYes').textContent = yesLabel || __t('modal.yes');
   const thirdBtn = document.getElementById('confirmThird');
   if (onThird) {
     thirdBtn.textContent = thirdLabel || 'Alternative';
@@ -1412,7 +1423,7 @@ function submitNewProject() {
     document.getElementById('newProjectModal').classList.remove('show');
     renderProjectList();
     if (wasActive) updateProjectBadge();
-    toast('Renamed to "' + name + '" ✨', 2000);
+    toast(__tf('project.renamed', [name]), 2000);
     restoreFocus();
     return;
   }
@@ -1712,7 +1723,7 @@ function showExportResult(blob, filename, ext, mediaType) {
   };
   document.getElementById('modalOpenBtn').onclick = () => {
     const w = window.open(url, '_blank');
-    if (!w) toast('Popup blocked — try Download instead 🙂', 2500);
+    if (!w) toast(__t('export.popupBlocked'), 2500);
   };
 }
 
@@ -2129,7 +2140,7 @@ function startTextInput(pos) {
       font: selectedFont
     });
     renderCurrentFrame();
-    flashStatus('Text added');
+    flashStatus(__t('status.textAdded'));
   };
 
   pendingText = { wrapper, pt: pos, text: () => input.value.trim(), font: () => selectedFont, size: fontSize };
@@ -2225,7 +2236,7 @@ function startDraw(e) {
     frames[currentFrame].addCommand({ type: 'fill', x: pos.x, y: pos.y, color: fillColor });
     isDrawing = false;
     renderCurrentFrame();
-    flashStatus('Filled');
+    flashStatus(__t('status.filled'));
     return;
   }
 
@@ -2244,7 +2255,7 @@ function startDraw(e) {
         const rctx = raster.getContext('2d', { willReadFrequently: true });
         const rd = rctx.getImageData(px, py, 1, 1).data;
         if (rd[3] === 0) {
-          flashStatus('Transparent pixel');
+          flashStatus(__t('status.transparent'));
           isDrawing = false;
           return;
         }
@@ -2255,10 +2266,10 @@ function startDraw(e) {
       if (typeof colorPicker !== 'undefined' && colorPicker) colorPicker.value = hex;
       if (typeof syncSwatches === 'function') syncSwatches();
       if (typeof scheduleAddRecentColor === 'function') scheduleAddRecentColor(hex);
-      flashStatus('Picked ' + hex);
+      flashStatus(__tf('status.picked', [hex]));
     } catch (e) {
       console.error('eyedropper failed', e);
-      flashStatus('Could not pick color');
+      flashStatus(__t('status.pickFail'));
     }
     isDrawing = false;
     return;
@@ -2339,7 +2350,7 @@ function endDraw() {
       draggingText = null;
       frames[currentFrame].invalidate();
       renderCurrentFrame();
-      flashStatus('Drag cancelled');
+      flashStatus(__t('status.dragCancelled'));
       return;
     }
     if (draggingText.moved) {
@@ -2349,7 +2360,7 @@ function endDraw() {
       if (undoStack[currentFrame].length > MAX_UNDO) undoStack[currentFrame].shift();
       redoStack[currentFrame] = [];
       updateUndoRedoButtons();
-      flashStatus('Text moved');
+      flashStatus(__t('status.textMoved'));
     }
     draggingText = null;
     frames[currentFrame].invalidate();
@@ -2406,7 +2417,7 @@ function undo() {
   if (diff === 1) flashStatus('Undid ' + cmdTypeLabel(before[beforeLen-1].type));
   else if (diff > 1) flashStatus('Undid ' + diff + ' actions');
   else if (diff < 0) flashStatus('Undid clear');
-  else flashStatus('Undo');
+  else flashStatus(__t('status.undo'));
 }
 function redo() {
   if (!redoStack[currentFrame] || redoStack[currentFrame].length === 0) return;
@@ -2421,7 +2432,7 @@ function redo() {
   const diff = next.length - beforeLen;
   if (diff === 1) flashStatus('Redid ' + cmdTypeLabel(next.at(-1).type));
   else if (diff > 1) flashStatus('Redid ' + diff + ' actions');
-  else flashStatus('Redo');
+  else flashStatus(__t('status.redo'));
 }
 function updateUndoRedoButtons() {
   document.getElementById('undoBtn').disabled = !undoStack[currentFrame] || undoStack[currentFrame].length === 0;
@@ -2467,18 +2478,18 @@ function doDeleteFrame(index) {
   flashStatus(hadContent ? 'Moved to trash (session only) ♻' : 'Empty frame removed 🧧');
 }
 function deleteFrame(index) {
-  if (frames.length === 1) { toast('You need at least one frame 🐎', 3000); return; }
+  if (frames.length === 1) { toast(__t('frame.needOne'), 3000); return; }
   const hasContent = frames[index].commands.length > 0;
   if (hasContent) {
-    showConfirm('Delete frame ' + (index + 1) + '?',
+    showConfirm(__tf('confirm.deleteFrame', [index + 1]),
       "It has art on it! (You can undo with Alt+Z.)",
-      () => doDeleteFrame(index), 'Delete it');
+      () => doDeleteFrame(index), __t('confirm.deleteIt'));
   } else {
     doDeleteFrame(index);
   }
 }
 function restoreFrame() {
-  if (trash.length === 0) { toast('Trash is empty (not saved from previous session) ✨', 2800); return; }
+  if (trash.length === 0) { toast(__t('trash.empty'), 2800); return; }
   const entry = trash.pop();
   const insertIdx = Math.min(entry.index, frames.length);
   frames.splice(insertIdx, 0, entry.frame);
@@ -2486,14 +2497,14 @@ function restoreFrame() {
   redoStack.splice(insertIdx, 0, []);
   rebuildThumbnails(); selectFrame(insertIdx);
   updateStatus(); updateTrashButton();
-  toast('Frame is back! ♻', 2000);
+  toast(__t('frame.restored'), 2000);
 }
 function copyFrame() {
   clipboardFrame = cloneFrame(frames[currentFrame]);
-  toast('Frame copied! (session only — not saved after reload) 📋', 2800);
+  toast(__t('frame.copied'), 2800);
 }
 function pasteFrame() {
-  if (!clipboardFrame) { toast('Clipboard is empty (not saved from previous session) 📋', 2800); return; }
+  if (!clipboardFrame) { toast(__t('clipboard.empty'), 2800); return; }
   const at = currentFrame + 1;
   frames.splice(at, 0, cloneFrame(clipboardFrame));
   undoStack.splice(at, 0, []);
@@ -2503,7 +2514,7 @@ function pasteFrame() {
   updateActiveFrameClass();
   renderCurrentFrame(); updateStatus();
   scrollFrameIntoView(currentFrame);
-  toast('Frame pasted! 🎯', 2000);
+  toast(__t('frame.pasted'), 2000);
 }
 function updateTrashButton() {
   const btn = document.getElementById('restoreFrameBtn');
@@ -2642,7 +2653,7 @@ function rebuildThumbnails() {
 async function play() {
   if (isPlaying || preparingPlay) return;
   const totalTicks = frames.reduce((s, f) => s + f.holdDuration, 0);
-  if (totalTicks < 2) { toast('A 1-frame animation is just a picture 😅 Add another frame!', 3500); return; }
+  if (totalTicks < 2) { toast(__t('play.needFrames'), 3500); return; }
   preparingPlay = true;
   try {
     const scale = Math.min(1, 1280 / Math.max(CANVAS_W, CANVAS_H));
@@ -2659,7 +2670,7 @@ async function play() {
       }
       trimCaches();
       if (frames.length > 12 && i % 6 === 5) {
-        toast('Preparing animation… ' + (i + 1) + '/' + frames.length, 1200);
+        toast(__tf('play.preparing', [i + 1, frames.length]), 1200);
         await new Promise(r => setTimeout(r, 0));
       }
     }
@@ -2780,7 +2791,7 @@ async function exportPNG(quick) {
           openModal('PNG ready', "Quick download didn't take — use the button below");
           showExportResult(blob, filename, 'png', 'image');
         } else if (result === 'download' || result === 'download-dataurl' || result === 'opened') {
-          flashStatus('PNG downloaded');
+          flashStatus(__t('status.pngDownloaded'));
         }
       } else {
         showExportResult(blob, filename, 'png', 'image');
@@ -2832,7 +2843,7 @@ async function exportGIF(quick) {
         modalText.textContent = "Quick save didn't take — use the button below";
       } else {
         closeModal();
-        if (result === 'download' || result === 'download-dataurl' || result === 'opened') flashStatus('GIF downloaded');
+        if (result === 'download' || result === 'download-dataurl' || result === 'opened') flashStatus(__t('status.gifDownloaded'));
       }
     } else {
       showExportResult(blob, filename, 'gif', 'image');
@@ -2962,7 +2973,7 @@ async function exportZIP(quick) {
         modalText.textContent = "Quick save didn't take — use the button below";
       } else {
         closeModal();
-        if (result === 'download' || result === 'download-dataurl' || result === 'opened') flashStatus('ZIP downloaded');
+        if (result === 'download' || result === 'download-dataurl' || result === 'opened') flashStatus(__t('status.zipDownloaded'));
       }
     } else {
       showExportResult(blob, filename, 'zip', 'file');
@@ -3254,14 +3265,14 @@ document.getElementById('clearBtn').onclick = () => {
     frames[currentFrame].commands = [];
     frames[currentFrame].invalidate();
     renderCurrentFrame();
-    flashStatus('Cleared frame 🧹');
+    flashStatus(__t('status.clearedFrame'));
   };
   const clearAll = () => {
     frames.forEach(f => { f.commands = []; f.invalidate(); });
     undoStack = frames.map(() => []);
     redoStack = frames.map(() => []);
     rebuildThumbnails(); renderCurrentFrame();
-    flashStatus('Cleared all ' + frames.length + ' frames 🧹');
+    flashStatus(__tf('status.clearedAll', [frames.length]));
   };
   if (currentHasContent) {
     showConfirm('Clear?', 'Clear this frame, or wipe all ' + frames.length + ' frames?',
@@ -3298,7 +3309,7 @@ document.getElementById('modalCloseBtn').onclick = closeModal;
       if (typeof updateSizeUI === 'function') updateSizeUI();
       if (typeof applyZoom === 'function') applyZoom();
       if (typeof switchTool === 'function') switchTool('pen');
-      if (typeof flashStatus === 'function') flashStatus('Reset to defaults');
+      if (typeof flashStatus === 'function') flashStatus(__t('status.reset'));
       if (typeof markDirty === 'function') markDirty();
     };
   }
