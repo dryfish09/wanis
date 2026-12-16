@@ -309,26 +309,104 @@ function setAutosaveState(state) {
   }
 }
 
-function persistAll() {
-  const hasDirty = dirtyProjects.size > 0;
-  if (hasDirty) setAutosaveState('saving');
-  Storage.set(STORAGE_KEY, { v: 2, order: projectOrder, active: activeProjectId }).catch(() => {});
-  let anyError = false;
-  const promises = [];
-  for (const id of dirtyProjects) {
-    if (!projects[id]) continue;
-    promises.push(Storage.set(PROJ_KEY(id), projects[id]).then(r => {
-      if (r === 'quota') {
-        toast('Storage is full — export something to free up space 💾', 4000);
-        anyError = true;
-      }
-    }).catch(() => { anyError = true; }));
+
+// ===== Storage quota governance + eviction =====
+let _quotaCache = { ts: 0, usage: 0, quota: 0 };
+let _storageChannel = null;
+try { if ('BroadcastChannel' in window) _storageChannel = new BroadcastChannel('wanis-storage'); } catch (_) {}
+
+async function _getQuotaInfo(force) {
+  if (!force && _quotaCache.quota && Date.now() - _quotaCache.ts < 5000) return _quotaCache;
+  try {
+    if (!navigator.storage || !navigator.storage.estimate) return null;
+    const est = await navigator.storage.estimate();
+    _quotaCache = { ts: Date.now(), usage: est.usage || 0, quota: est.quota || 0 };
+    return _quotaCache;
+  } catch (_) { return null; }
+}
+
+async function _evictOneOldProject(excludeId) {
+  const candidates = projectOrder.filter(function (id) {
+    return id !== excludeId && id !== activeProjectId && projects[id];
+  });
+  if (candidates.length === 0) return null;
+  candidates.sort(function (a, b) {
+    return (projects[a].updatedAt || projects[a].createdAt || 0) - (projects[b].updatedAt || projects[b].createdAt || 0);
+  });
+  const victim = candidates[0];
+  const victimName = projects[victim] && projects[victim].name || victim;
+  try { await Storage.del(PROJ_KEY(victim)); } catch (_) {}
+  delete projects[victim];
+  projectOrder = projectOrder.filter(function (x) { return x !== victim; });
+  if (_storageChannel) {
+    try { _storageChannel.postMessage({ type: 'deleted', id: victim }); } catch (_) {}
   }
+  try {
+    if (typeof renderProjectList === 'function' && document.getElementById('projectsModal').classList.contains('show')) renderProjectList();
+  } catch (_) {}
+  if (typeof toast === 'function') toast('Đã xoá project cũ để giải phóng chỗ: ' + victimName, 3000);
+  if (typeof window.__wanisDebugLog === 'function') window.__wanisDebugLog('Evicted project: ' + victim, 'WARN');
+  return victim;
+}
+
+if (_storageChannel) {
+  try {
+    _storageChannel.addEventListener('message', function (ev) {
+      const d = ev.data;
+      if (!d || d.type !== 'deleted' || !d.id) return;
+      if (d.id === activeProjectId) return;
+      if (projects[d.id]) {
+        delete projects[d.id];
+        projectOrder = projectOrder.filter(function (x) { return x !== d.id; });
+        try {
+          if (typeof renderProjectList === 'function' && document.getElementById('projectsModal').classList.contains('show')) renderProjectList();
+        } catch (_) {}
+      }
+    });
+  } catch (_) {}
+}
+
+async function persistAll() {
+  const hasDirty = dirtyProjects.size > 0;
+  if (hasDirty && typeof setAutosaveState === 'function') setAutosaveState('saving');
+
+  try {
+    const q = await _getQuotaInfo();
+    if (q && q.quota && (q.usage / q.quota) > 0.9) {
+      await _evictOneOldProject(activeProjectId);
+    }
+  } catch (_) {}
+
+  Storage.set(STORAGE_KEY, { v: 2, order: projectOrder, active: activeProjectId }).catch(function () {});
+  const ids = Array.from(dirtyProjects);
   dirtyProjects.clear();
-  if (hasDirty) {
-    Promise.all(promises).then(() => {
-      setAutosaveState(anyError ? 'error' : 'saved');
-    }).catch(() => setAutosaveState('error'));
+
+  let anyError = false;
+  let quotaHit = false;
+  for (let i = 0; i < ids.length; i++) {
+    const id = ids[i];
+    if (!projects[id]) continue;
+    let r = await Storage.set(PROJ_KEY(id), projects[id]);
+    if (r === 'quota') {
+      quotaHit = true;
+      const ev = await _evictOneOldProject(id);
+      if (ev) r = await Storage.set(PROJ_KEY(id), projects[id]);
+    }
+    if (r === 'quota') { quotaHit = true; anyError = true; }
+    else if (r === 'error') { anyError = true; }
+  }
+
+  if (hasDirty && typeof setAutosaveState === 'function') setAutosaveState(anyError ? 'error' : 'saved');
+
+  if (quotaHit) {
+    if (typeof toast === 'function') toast('Storage đầy — đã cố xoá project cũ. Hãy export .wanis để backup!', 5000);
+    if (typeof window.__wanisDebugLog === 'function') window.__wanisDebugLog('Storage quota hit', 'ERROR');
+    try {
+      if (typeof showConfirm === 'function') {
+        showConfirm('Storage đầy!', 'Không lưu được project. Hãy export .wanis để backup rồi xoá bớt project cũ.',
+          function () { try { if (typeof shareCurrentProject === 'function') shareCurrentProject(); } catch (_) {} }, 'Export backup');
+      }
+    } catch (_) {}
   }
 }
 function saveCurrentProject() {
@@ -444,14 +522,7 @@ async function streamBytes(stream, bytes) {
 }
 
 async function encodeProject(payload) {
-  const compacted = {
-    v: 2,
-    name: payload.name,
-    fps: payload.fps,
-    w: payload.canvasW,
-    h: payload.canvasH,
-    f: []
-  };
+  const compacted = { v: 2, name: payload.name, fps: payload.fps, w: payload.canvasW, h: payload.canvasH, f: [] };
   const framesArr = payload.frames;
   for (let i = 0; i < framesArr.length; i++) {
     const fr = framesArr[i];
@@ -461,6 +532,19 @@ async function encodeProject(payload) {
     });
     if (i % 8 === 7) await new Promise(r => setTimeout(r, 0));
   }
+
+  try {
+    const ju = await loadJsonUrl();
+    const codec = ju('lzstring');
+    let encoded;
+    try { encoded = await codec.compress(compacted); }
+    catch (e1) { encoded = await codec.compress(JSON.stringify(compacted)); }
+    if (typeof encoded === 'string' && encoded.length > 0) {
+      const safe = encoded.replace(/%/g, '%25').replace(/#/g, '%23');
+      return 'ju.' + safe;
+    }
+  } catch (e) { console.warn('[WAnis] json-url encode failed, fallback gzip:', e); }
+
   const json = JSON.stringify(compacted);
   const data = new TextEncoder().encode(json);
   let outBytes, prefix;
@@ -480,10 +564,41 @@ async function encodeProject(payload) {
 }
 
 async function decodeProject(hash) {
+  if (hash.startsWith('ju.')) {
+    const rest = hash.slice(3);
+    let ju;
+    try { ju = await loadJsonUrl(); }
+    catch (e) { throw new Error('Cannot load json-url decoder: ' + (e && e.message ? e.message : e)); }
+    const codec = ju('lzstring');
+    let parsed;
+    try { parsed = await codec.decompress(rest); }
+    catch (e1) {
+      if (rest.indexOf('%') !== -1) {
+        try { parsed = await codec.decompress(decodeURIComponent(rest)); }
+        catch (e2) { throw e1; }
+      } else { throw e1; }
+    }
+    if (typeof parsed === 'string') {
+      try { parsed = JSON.parse(parsed); } catch (_) {}
+    }
+    if (parsed && parsed.v === 2 && Array.isArray(parsed.f)) {
+      return {
+        name: parsed.name, fps: parsed.fps,
+        canvasW: parsed.w, canvasH: parsed.h,
+        frames: parsed.f.map(f => ({
+          commands: (f.c || []).map(expandCommand).filter(Boolean),
+          holdDuration: f.h || 1
+        }))
+      };
+    }
+    return parsed;
+  }
+
   let prefix, b64;
   if (hash.startsWith('gz.')) { prefix = 'gz'; b64 = hash.slice(3); }
   else if (hash.startsWith('raw.')) { prefix = 'raw'; b64 = hash.slice(4); }
-  else throw new Error('Unknown format', { cause: e });
+  else throw new Error('Unknown format');
+
   const b64Std = b64.replace(/-/g, '+').replace(/_/g, '/');
   const bin = atob(b64Std);
   const bytes = new Uint8Array(bin.length);
@@ -494,7 +609,6 @@ async function decodeProject(hash) {
     try {
       outBytes = hasDS ? await streamBytes(new DecompressionStream('gzip'), bytes) : (await loadFflate()).gunzipSync(bytes);
     } catch (_) {
-      // Chrome reports a cut-off gzip stream as a confusing "TypeError: Failed to fetch"
       const err = new Error('The share data is incomplete or corrupted. The link was most likely cut off when it was copied or sent (only ' + hash.length + ' characters arrived).');
       err.name = 'TruncatedDataError';
       throw err;
@@ -892,9 +1006,9 @@ async function importFromEncoded(encoded, opts) {
     throw new Error('Input is empty. Paste encoded data, choose a file, or provide a URL.', { cause: e });
   }
   const trimmed = encoded.trim();
-  if (!trimmed.startsWith('gz.') && !trimmed.startsWith('raw.')) {
+  if (!trimmed.startsWith('gz.') && !trimmed.startsWith('raw.') && !trimmed.startsWith('ju.')) {
     const preview = trimmed.slice(0, 40).replace(/\s+/g, ' ');
-    throw new Error('Data does not start with "gz." or "raw." — it may be corrupted or truncated. Preview: "' + preview + (trimmed.length > 40 ? '…' : '') + '"', { cause: e });
+    throw new Error('Data does not start with "gz.", "raw.", or "ju." — it may be corrupted or truncated. Preview: "' + preview + (trimmed.length > 40 ? '…' : '') + '"', { cause: e });
   }
 
   onProgress(15, 'Decoding base64…');
@@ -2618,6 +2732,12 @@ async function loadModule(paths, validate) {
   }
   throw lastErr || new Error('Failed to load module');
 }
+
+const loadJsonUrl = () => loadModule([
+  'https://cdn.jsdelivr.net/npm/json-url@3.0.2/+esm',
+  'https://esm.sh/json-url@3.0.2',
+  'https://unpkg.com/json-url@3.0.2/dist/json-url.esm.js'
+], m => typeof (m.default || m) === 'function');
 
 const loadGifenc = () => loadModule([
   'https://cdn.jsdelivr.net/npm/gifenc@1.0.3/+esm',
