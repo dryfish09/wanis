@@ -1,0 +1,19 @@
+/* WAnis local font — Comic Sans MS (từ file .ttf người dùng cung cấp) */
+@font-face {
+  font-family: "Comic Sans MS";
+  src: local("Comic Sans MS"),
+       url("ComicSansMS.ttf") format("ttf"),
+       url("../fonts/ComicSansMS.ttf") format("ttf");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Comic Sans MS";
+  src: local("Comic Sans MS Bold"),
+       url("ComicSansMS.ttf") format("ttf"),
+       url("../fonts/ComicSansMS.ttf") format("ttf");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}

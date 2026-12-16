@@ -13,7 +13,7 @@ const MAX_CANVAS = 3000;
 const UPLOAD_TIMEOUT_MS = 15000;
 const HAS_HOVER = window.matchMedia('(hover: hover)').matches;
 const DEFAULT_FONT = 'Comic Sans MS';
-const CANVAS_FONT_FALLBACK = '"Comic Sans MS", "Comic Neue", "Comic Sans", "Chalkboard SE", "Comic Relief", cursive, sans-serif';
+const CANVAS_FONT_FALLBACK = '"Comic Sans MS", "Comic Neue", cursive, sans-serif';
 
 function __t(key, vars) {
   if (typeof window.t === 'function') {
