@@ -13,7 +13,7 @@ const MAX_CANVAS = 3000;
 const UPLOAD_TIMEOUT_MS = 15000;
 const HAS_HOVER = window.matchMedia('(hover: hover)').matches;
 const DEFAULT_FONT = 'Comic Sans MS';
-const CANVAS_FONT_FALLBACK = '"Comic Sans MS", "Comic Neue", cursive, sans-serif';
+const CANVAS_FONT_FALLBACK = '"Comic Sans MS", "Noto Sans", "Segoe UI", Arial, sans-serif';
 
 function __t(key, vars) {
   if (typeof window.t === 'function') {
@@ -3793,3 +3793,14 @@ if (document.fonts && document.fonts.load) {
     setTimeout(ensureDebugBtn, 1000);
   });
 })();
+
+
+// Khi font load xong, re-render để chữ tiếng Việt hiển thị đúng font
+if (typeof window !== 'undefined' && window.addEventListener) {
+  window.addEventListener('wanis-font-ready', function () {
+    try {
+      if (typeof renderCurrentFrame === 'function') renderCurrentFrame(true);
+      if (typeof rebuildThumbnails === 'function') rebuildThumbnails();
+    } catch (e) {}
+  });
+}
