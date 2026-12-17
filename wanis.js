@@ -858,7 +858,7 @@ async function copyTextToClipboard(text) {
     document.body.appendChild(ta); ta.select();
     let ok = false;
     try { document.execCommand('copy'); toast(__t('share.copied'), 1800); ok = true; }
-    catch (e) { toast("Couldn't copy automatically — please select and copy manually.", 3000); }
+    catch (e) { toast("Could not copy automatically — please select and copy manually.", 3000); }
     ta.remove();
     return ok;
   }
@@ -975,7 +975,7 @@ async function showQr(text) {
   }
   let qr;
   try { qr = (await loadUqr()).encode(text, { ecc: 'L' }); }
-  catch (e) { toast("Couldn't build the QR code — use Copy instead", 3000); return; }
+  catch (e) { toast("Could not build the QR code — use Copy instead", 3000); return; }
 
   qrBox.innerHTML = `<canvas id="qrCanvas"></canvas><small>Scan with phone camera → opens and imports automatically</small><button id="downloadQrBtn" class="success" style="margin-top:8px;width:100%;font-size:12px;padding:6px;">${ico('download')} Save QR as Image</button>`;
   qrBox.style.display = 'flex';
@@ -997,7 +997,7 @@ async function showQr(text) {
       document.body.appendChild(a); a.click();
       setTimeout(() => { a.remove(); }, 1000);
     } catch (e) {
-      toast("Couldn't download QR code — take a screenshot instead", 3000);
+      toast("Could not download QR code — take a screenshot instead", 3000);
     }
   };
 }
@@ -2546,7 +2546,7 @@ function doDeleteFrame(index) {
   updateActiveFrameClass();
   renderCurrentFrame(); updateStatus();
   updateTrashButton(); scrollFrameIntoView(currentFrame);
-  flashStatus(hadContent ? 'Moved to trash (session only) ♻' : 'Empty frame removed 🧧');
+  flashStatus(hadContent ? 'Moved to trash ♻' : 'Empty frame removed 🧧');
 }
 function deleteFrame(index) {
   if (frames.length === 1) { toast(__t('frame.needOne'), 3000); return; }
@@ -2849,7 +2849,7 @@ async function exportPNG(quick) {
     frames[currentFrame].getRaster().toBlob(async blob => {
       if (!blob) {
         if (!quick) {
-          document.getElementById('modalText').textContent = "Couldn't create the PNG";
+          document.getElementById('modalText').textContent = "Could not create the PNG";
           document.getElementById('progressBar').style.display = 'none';
         }
         setExportBusy(false);
@@ -2943,7 +2943,7 @@ async function exportMP4(quick) {
   let mb;
   try { mb = await loadMediabunny(); }
   catch (err) {
-    modalText.textContent = "Couldn't load encoder: " + err.message;
+    modalText.textContent = "Could not load encoder: " + err.message;
     document.getElementById('progressBar').style.display = 'none';
     setExportBusy(false);
     return;

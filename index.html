@@ -19,14 +19,6 @@
 <link href="https://fonts.googleapis.com/css2?family=Shantell+Sans:wght@400;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="wanis.css">
 <style>.swatch{width:44px;height:34px;padding:0;border:1px solid var(--border);border-radius:6px;cursor:pointer;background:#000;}</style>
-  <!-- Icons & PWA -->
-  <link rel="icon" type="image/svg+xml" href="icons/icon.svg">
-  <link rel="apple-touch-icon" href="icons/icon.svg">
-  <link rel="manifest" href="manifest.json">
-  <meta name="theme-color" content="#161b22">
-  <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="apple-mobile-web-app-title" content="WAnis">
   <link rel="stylesheet" href="fonts/fonts.css">
   <script src="font-ready.js"></script>
 
@@ -44,6 +36,15 @@ body, button, input, select, textarea { font-size: 15px !important; }
   .tool-btn .label { font-size: 13px !important; }
 }
 </style>
+  <!-- Favicon: data URI (hoạt động trên TV WebView cũ không hỗ trợ file) -->
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+CjxyZWN0IHdpZHRoPSI2NCIgaGVpZ2h0PSI2NCIgcng9IjE0IiBmaWxsPSIjMTYxYjIyIi8+CjxnIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzU4YTZmZiIgc3Ryb2tlLXdpZHRoPSIzLjUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+CjxyZWN0IHg9IjEwIiB5PSIxNCIgd2lkdGg9IjQ0IiBoZWlnaHQ9IjEwIiByeD0iMiIvPgo8bGluZSB4MT0iMTYiIHkxPSIxNCIgeDI9IjIyIiB5Mj0iMjQiLz4KPGxpbmUgeDE9IjI2IiB5MT0iMTQiIHgyPSIzMiIgeTI9IjI0Ii8+CjxsaW5lIHgxPSIzNiIgeTE9IjE0IiB4Mj0iNDIiIHkyPSIyNCIvPgo8bGluZSB4MT0iNDYiIHkxPSIxNCIgeDI9IjUyIiB5Mj0iMjQiLz4KPHJlY3QgeD0iMTAiIHk9IjI4IiB3aWR0aD0iNDQiIGhlaWdodD0iMjQiIHJ4PSIyIi8+CjwvZz4KPHBvbHlnb24gcG9pbnRzPSIyOCwzNCAyOCw0NiA0MCw0MCIgZmlsbD0iIzU4YTZmZiIvPgo8L3N2Zz4=">
+  <link rel="shortcut icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+CjxyZWN0IHdpZHRoPSI2NCIgaGVpZ2h0PSI2NCIgcng9IjE0IiBmaWxsPSIjMTYxYjIyIi8+CjxnIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzU4YTZmZiIgc3Ryb2tlLXdpZHRoPSIzLjUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+CjxyZWN0IHg9IjEwIiB5PSIxNCIgd2lkdGg9IjQ0IiBoZWlnaHQ9IjEwIiByeD0iMiIvPgo8bGluZSB4MT0iMTYiIHkxPSIxNCIgeDI9IjIyIiB5Mj0iMjQiLz4KPGxpbmUgeDE9IjI2IiB5MT0iMTQiIHgyPSIzMiIgeTI9IjI0Ii8+CjxsaW5lIHgxPSIzNiIgeTE9IjE0IiB4Mj0iNDIiIHkyPSIyNCIvPgo8bGluZSB4MT0iNDYiIHkxPSIxNCIgeDI9IjUyIiB5Mj0iMjQiLz4KPHJlY3QgeD0iMTAiIHk9IjI4IiB3aWR0aD0iNDQiIGhlaWdodD0iMjQiIHJ4PSIyIi8+CjwvZz4KPHBvbHlnb24gcG9pbnRzPSIyOCwzNCAyOCw0NiA0MCw0MCIgZmlsbD0iIzU4YTZmZiIvPgo8L3N2Zz4=">
+  <link rel="apple-touch-icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA2NCA2NCI+CjxyZWN0IHdpZHRoPSI2NCIgaGVpZ2h0PSI2NCIgcng9IjE0IiBmaWxsPSIjMTYxYjIyIi8+CjxnIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzU4YTZmZiIgc3Ryb2tlLXdpZHRoPSIzLjUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+CjxyZWN0IHg9IjEwIiB5PSIxNCIgd2lkdGg9IjQ0IiBoZWlnaHQ9IjEwIiByeD0iMiIvPgo8bGluZSB4MT0iMTYiIHkxPSIxNCIgeDI9IjIyIiB5Mj0iMjQiLz4KPGxpbmUgeDE9IjI2IiB5MT0iMTQiIHgyPSIzMiIgeTI9IjI0Ii8+CjxsaW5lIHgxPSIzNiIgeTE9IjE0IiB4Mj0iNDIiIHkyPSIyNCIvPgo8bGluZSB4MT0iNDYiIHkxPSIxNCIgeDI9IjUyIiB5Mj0iMjQiLz4KPHJlY3QgeD0iMTAiIHk9IjI4IiB3aWR0aD0iNDQiIGhlaWdodD0iMjQiIHJ4PSIyIi8+CjwvZz4KPHBvbHlnb24gcG9pbnRzPSIyOCwzNCAyOCw0NiA0MCw0MCIgZmlsbD0iIzU4YTZmZiIvPgo8L3N2Zz4=">
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#161b22">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="WAnis">
 </head>
 <body>
 
