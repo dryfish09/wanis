@@ -29,6 +29,21 @@
   <meta name="apple-mobile-web-app-title" content="WAnis">
   <link rel="stylesheet" href="fonts/fonts.css">
   <script src="font-ready.js"></script>
+
+<style id="wanisUiScale">
+/* Tăng cỡ chữ UI một chút cho dễ đọc */
+body, button, input, select, textarea { font-size: 15px !important; }
+.header button, .toolbar button { font-size: 15px !important; }
+.tool-btn .label { font-size: 14px !important; }
+.status, .status-flash { font-size: 13px !important; }
+.timeline .fps-control label { font-size: 13px !important; }
+#fpsInput { font-size: 15px !important; }
+.recent-color { width: 30px !important; height: 30px !important; }
+@media (max-width: 720px) {
+  body, button { font-size: 14px !important; }
+  .tool-btn .label { font-size: 13px !important; }
+}
+</style>
 </head>
 <body>
 
@@ -39,34 +54,34 @@
     <div class="autosave-indicator" id="autosaveIndicator" title="Autosave"></div>
   </div>
   <div class="controls">
-    <button id="projectsBtn" data-tip="Projects|Create, switch, rename, or delete projects"><i class="fa-solid fa-folder-open" aria-hidden="true"></i> <span data-i18n="projects">Projects</span></button>
-    <button id="importBtn" data-tip="Import|Open a .wanis file, paste data, or load from URL|I"><i class="fa-solid fa-file-import" aria-hidden="true"></i> <span data-i18n="import">Import</span></button>
-    <button id="shareBtn" data-tip="Share|Get a link anyone can open"><i class="fa-solid fa-share-nodes" aria-hidden="true"></i> <span data-i18n="share">Share</span></button>
-    <button id="sizeBtn" data-tip="Canvas size|Change width and height"><i class="fa-solid fa-expand" aria-hidden="true"></i> <span data-i18n="size">Size</span></button>
-    <button id="playBtn" class="success" data-tip="Play|Preview your animation|Space"><i class="fa-solid fa-play" aria-hidden="true"></i> <span data-i18n="play">Play</span></button>
-    <button id="undoBtn" data-tip="Undo|Take back the last thing|Ctrl+Z"><i class="fa-solid fa-rotate-left" aria-hidden="true"></i> <span data-i18n="undo">Undo</span></button>
-    <button id="redoBtn" data-tip="Redo|Put it back|Ctrl+Y"><i class="fa-solid fa-rotate-right" aria-hidden="true"></i> <span data-i18n="redo">Redo</span></button>
-    <button id="clearBtn" data-tip="Clear|Clear current frame or all frames"><i class="fa-solid fa-broom" aria-hidden="true"></i> <span data-i18n="clear">Clear</span></button>
-    <button id="exportGifBtn" data-tip="GIF|Save animation as a GIF|Shift+click = instant download"><i class="fa-solid fa-photo-film" aria-hidden="true"></i> GIF</button>
-    <button id="exportMp4Btn" data-tip="Video|Save as MP4 (or WebM if needed)|Shift+click = instant"><i class="fa-solid fa-video" aria-hidden="true"></i> MP4</button>
-    <button id="exportPngBtn" data-tip="PNG|Save current frame as image|Shift+click = instant"><i class="fa-solid fa-image" aria-hidden="true"></i> PNG</button>
-    <button id="exportZipBtn" data-tip="ZIP|Every frame as a numbered PNG (repeated by its hold)|Shift+click = instant"><i class="fa-solid fa-file-zipper" aria-hidden="true"></i> ZIP</button>
+    <button id="projectsBtn" data-tip="Projects|Create, switch, rename, or delete projects" data-tip-key="tip.projects"><i class="fa-solid fa-folder-open" aria-hidden="true"></i> <span data-i18n="projects">Projects</span></button>
+    <button id="importBtn" data-tip="Import|Open a .wanis file, paste data, or load from URL|I" data-tip-key="tip.import"><i class="fa-solid fa-file-import" aria-hidden="true"></i> <span data-i18n="import">Import</span></button>
+    <button id="shareBtn" data-tip="Share|Get a link anyone can open" data-tip-key="tip.share"><i class="fa-solid fa-share-nodes" aria-hidden="true"></i> <span data-i18n="share">Share</span></button>
+    <button id="sizeBtn" data-tip="Canvas size|Change width and height" data-tip-key="tip.sizeBtn"><i class="fa-solid fa-expand" aria-hidden="true"></i> <span data-i18n="size">Size</span></button>
+    <button id="playBtn" class="success" data-tip="Play|Preview your animation|Space" data-tip-key="tip.play"><i class="fa-solid fa-play" aria-hidden="true"></i> <span data-i18n="play">Play</span></button>
+    <button id="undoBtn" data-tip="Undo|Take back the last thing|Ctrl+Z" data-tip-key="tip.undo"><i class="fa-solid fa-rotate-left" aria-hidden="true"></i> <span data-i18n="undo">Undo</span></button>
+    <button id="redoBtn" data-tip="Redo|Put it back|Ctrl+Y" data-tip-key="tip.redo"><i class="fa-solid fa-rotate-right" aria-hidden="true"></i> <span data-i18n="redo">Redo</span></button>
+    <button id="clearBtn" data-tip="Clear|Clear current frame or all frames" data-tip-key="tip.clear"><i class="fa-solid fa-broom" aria-hidden="true"></i> <span data-i18n="clear">Clear</span></button>
+    <button id="exportGifBtn" data-tip="GIF|Save animation as a GIF|Shift+click = instant download" data-tip-key="tip.gif"><i class="fa-solid fa-photo-film" aria-hidden="true"></i> GIF</button>
+    <button id="exportMp4Btn" data-tip="Video|Save as MP4 (or WebM if needed)|Shift+click = instant" data-tip-key="tip.mp4"><i class="fa-solid fa-video" aria-hidden="true"></i> MP4</button>
+    <button id="exportPngBtn" data-tip="PNG|Save current frame as image|Shift+click = instant" data-tip-key="tip.png"><i class="fa-solid fa-image" aria-hidden="true"></i> PNG</button>
+    <button id="exportZipBtn" data-tip="ZIP|Every frame as a numbered PNG (repeated by its hold)|Shift+click = instant" data-tip-key="tip.zip"><i class="fa-solid fa-file-zipper" aria-hidden="true"></i> ZIP</button>
   </div>
 </div>
 
 <div class="main" id="mainArea">
   <div class="toolbar" id="toolbar">
-    <button type="button" class="tool-btn active" data-tool="pen" aria-pressed="true" data-tip="Pen|Draw freehand|B"><span><i class="fa-solid fa-pen" aria-hidden="true"></i></span><span class="label" data-i18n="tool.pen">Pen</span><span class="kbd-badge">B</span></button>
-    <button type="button" class="tool-btn" data-tool="eraser" aria-pressed="false" data-tip="Eraser|Paint to erase strokes|E"><span><i class="fa-solid fa-eraser" aria-hidden="true"></i></span><span class="label" data-i18n="tool.eraser">Eraser</span><span class="kbd-badge">E</span></button>
-    <button type="button" class="tool-btn" data-tool="line" aria-pressed="false" data-tip="Line|Straight line|L"><span><i class="fa-solid fa-slash" aria-hidden="true"></i></span><span class="label" data-i18n="tool.line">Line</span><span class="kbd-badge">L</span></button>
-    <button type="button" class="tool-btn" data-tool="rect" aria-pressed="false" data-tip="Rectangle|Drag to draw a box|R"><span><i class="fa-regular fa-square" aria-hidden="true"></i></span><span class="label" data-i18n="tool.rect">Rect</span><span class="kbd-badge">R</span></button>
-    <button type="button" class="tool-btn" data-tool="circle" aria-pressed="false" data-tip="Circle|Drag to draw an ellipse|C"><span><i class="fa-regular fa-circle" aria-hidden="true"></i></span><span class="label" data-i18n="tool.circle">Circle</span><span class="kbd-badge">C</span></button>
-    <button type="button" class="tool-btn" data-tool="fill" aria-pressed="false" data-tip="Fill|Bucket-fill a region|F"><span><i class="fa-solid fa-fill-drip" aria-hidden="true"></i></span><span class="label" data-i18n="tool.fill">Fill</span><span class="kbd-badge">F</span></button>
-    <button type="button" class="tool-btn" data-tool="text" aria-pressed="false" data-tip="Text|Click empty space to add, drag text to move|T"><span><i class="fa-solid fa-font" aria-hidden="true"></i></span><span class="label" data-i18n="tool.text">Text</span><span class="kbd-badge">T</span></button>
-    <button type="button" class="tool-btn" data-tool="eyedropper" aria-pressed="false" data-tip="Eyedropper|Pick color from canvas|I"><span><i class="fa-solid fa-eye-dropper" aria-hidden="true"></i></span><span class="label" data-i18n="tool.eyedropper">Pick</span><span class="kbd-badge">I</span></button>
+    <button type="button" class="tool-btn active" data-tool="pen" aria-pressed="true" data-tip="Pen|Draw freehand|B" data-tip-key="tip.pen"><span><i class="fa-solid fa-pen" aria-hidden="true"></i></span><span class="label" data-i18n="tool.pen">Pen</span><span class="kbd-badge">B</span></button>
+    <button type="button" class="tool-btn" data-tool="eraser" aria-pressed="false" data-tip="Eraser|Paint to erase strokes|E" data-tip-key="tip.eraser"><span><i class="fa-solid fa-eraser" aria-hidden="true"></i></span><span class="label" data-i18n="tool.eraser">Eraser</span><span class="kbd-badge">E</span></button>
+    <button type="button" class="tool-btn" data-tool="line" aria-pressed="false" data-tip="Line|Straight line|L" data-tip-key="tip.line"><span><i class="fa-solid fa-slash" aria-hidden="true"></i></span><span class="label" data-i18n="tool.line">Line</span><span class="kbd-badge">L</span></button>
+    <button type="button" class="tool-btn" data-tool="rect" aria-pressed="false" data-tip="Rectangle|Drag to draw a box|R" data-tip-key="tip.rect"><span><i class="fa-regular fa-square" aria-hidden="true"></i></span><span class="label" data-i18n="tool.rect">Rect</span><span class="kbd-badge">R</span></button>
+    <button type="button" class="tool-btn" data-tool="circle" aria-pressed="false" data-tip="Circle|Drag to draw an ellipse|C" data-tip-key="tip.circle"><span><i class="fa-regular fa-circle" aria-hidden="true"></i></span><span class="label" data-i18n="tool.circle">Circle</span><span class="kbd-badge">C</span></button>
+    <button type="button" class="tool-btn" data-tool="fill" aria-pressed="false" data-tip="Fill|Bucket-fill a region|F" data-tip-key="tip.fill"><span><i class="fa-solid fa-fill-drip" aria-hidden="true"></i></span><span class="label" data-i18n="tool.fill">Fill</span><span class="kbd-badge">F</span></button>
+    <button type="button" class="tool-btn" data-tool="text" aria-pressed="false" data-tip="Text|Click empty space to add, drag text to move|T" data-tip-key="tip.text"><span><i class="fa-solid fa-font" aria-hidden="true"></i></span><span class="label" data-i18n="tool.text">Text</span><span class="kbd-badge">T</span></button>
+    <button type="button" class="tool-btn" data-tool="eyedropper" aria-pressed="false" data-tip="Eyedropper|Pick color from canvas|I" data-tip-key="tip.eyedropper"><span><i class="fa-solid fa-eye-dropper" aria-hidden="true"></i></span><span class="label" data-i18n="tool.eyedropper">Pick</span><span class="kbd-badge">I</span></button>
     <div class="color-pair">
   <span style="position:relative;display:inline-block;width:44px;height:34px;flex-shrink:0;">
-    <button type="button" id="penSwatch" class="swatch" style="position:absolute;inset:0;width:100%;height:100%;background:#000000;" aria-label="Pen color" data-tip="Pen color|Tap to pick a colour"></button>
+    <button type="button" id="penSwatch" class="swatch" style="position:absolute;inset:0;width:100%;height:100%;background:#000000;" aria-label="Pen color" data-tip="Pen color|Tap to pick a colour" data-tip-key="tip.penColor"></button>
     <input type="color" id="colorPicker" value="#000000" aria-label="Pen color" data-tip="Pen color|Used by pen, shapes, and text"
            style="position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;z-index:99;border:0;padding:0;margin:0;touch-action:manipulation;">
   </span>
@@ -74,16 +89,16 @@
 </div>
     <div class="color-pair">
   <span style="position:relative;display:inline-block;width:44px;height:34px;flex-shrink:0;">
-    <button type="button" id="fillSwatch" class="swatch" style="position:absolute;inset:0;width:100%;height:100%;background:#ff6b6b;" aria-label="Fill color" data-tip="Fill color|Tap to pick a colour"></button>
+    <button type="button" id="fillSwatch" class="swatch" style="position:absolute;inset:0;width:100%;height:100%;background:#ff6b6b;" aria-label="Fill color" data-tip="Fill color|Tap to pick a colour" data-tip-key="tip.fillColor"></button>
     <input type="color" id="fillColorPicker" value="#ff6b6b" aria-label="Fill color" data-tip="Fill color|Used by bucket tool"
            style="position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;z-index:99;border:0;padding:0;margin:0;touch-action:manipulation;">
   </span>
   <span>Fill</span>
 </div>
-    <button type="button" id="smoothBtn" class="smooth-btn" data-tip="Smoothing|Steadies shaky lines. Tap to change level. Hold Shift while drawing for a straight line"><i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i><span class="smooth-lbl">Low</span></button>
+    <button type="button" id="smoothBtn" class="smooth-btn" data-tip="Smoothing|Steadies shaky lines. Tap to change level. Hold Shift while drawing for a straight line" data-tip-key="tip.smooth"><i class="fa-solid fa-wand-magic-sparkles" aria-hidden="true"></i><span class="smooth-lbl">Low</span></button>
     <div class="recent-colors" id="recentColors"></div>
     <div class="size-value" id="sizeDisplay" data-tip="Brush size|Wheel on canvas also adjusts">8</div>
-    <input type="range" id="sizeSlider" class="size-slider" min="1" max="50" value="8" aria-label="Brush size" data-tip="Brush size|Wheel on canvas also adjusts">
+    <input type="range" id="sizeSlider" class="size-slider" min="1" max="50" value="8" aria-label="Brush size" data-tip="Brush size|Wheel on canvas also adjusts" data-tip-key="tip.size">
   </div>
 
   <div class="canvas-area" id="canvasArea">
@@ -95,16 +110,16 @@
     </div>
     </div>
     <div class="canvas-overlay-btns">
-      <button id="onionBtn" class="active" data-tip="Onion skin|Faintly show prev/next frame"><span data-i18n="onion">Onion</span></button>
-      <button id="gridBtn" class="active" data-tip="Grid|Show alignment grid"><span data-i18n="grid">Grid</span></button>
+      <button id="onionBtn" class="active" data-tip="Onion skin|Faintly show prev/next frame" data-tip-key="tip.onion"><span data-i18n="onion">Onion</span></button>
+      <button id="gridBtn" class="active" data-tip="Grid|Show alignment grid" data-tip-key="tip.grid"><span data-i18n="grid">Grid</span></button>
     </div>
     <div class="status" id="status">Frame 1/1</div>
     <div class="coord-display" id="coordDisplay"></div>
     <div class="status-flash" id="statusFlash"></div>
     <div class="zoom-controls">
-      <button id="zoomOutBtn" data-tip="Zoom out|Ctrl + scroll, or pinch with two fingers|-"><i class="fa-solid fa-magnifying-glass-minus" aria-hidden="true"></i></button>
-      <button id="zoomResetBtn" data-tip="Fit|Fit the canvas to the screen|0">100%</button>
-      <button id="zoomInBtn" data-tip="Zoom in|Ctrl + scroll, or pinch with two fingers|+"><i class="fa-solid fa-magnifying-glass-plus" aria-hidden="true"></i></button>
+      <button id="zoomOutBtn" data-tip="Zoom out|Ctrl + scroll, or pinch with two fingers|-" data-tip-key="tip.zoomOut"><i class="fa-solid fa-magnifying-glass-minus" aria-hidden="true"></i></button>
+      <button id="zoomResetBtn" data-tip="Fit|Fit the canvas to the screen|0" data-tip-key="tip.zoomReset">100%</button>
+      <button id="zoomInBtn" data-tip="Zoom in|Ctrl + scroll, or pinch with two fingers|+" data-tip-key="tip.zoomIn"><i class="fa-solid fa-magnifying-glass-plus" aria-hidden="true"></i></button>
       <button id="resetDefaultsBtn" data-tip="Reset|Reset brush size, smoothing, and zoom to defaults"><i class="fa-solid fa-arrow-rotate-left" aria-hidden="true"></i></button>
     </div>
   </div>
@@ -116,15 +131,15 @@
     <input type="number" id="fpsInput" value="12" min="1" max="60" step="1">
   </div>
   <div class="frame-actions">
-    <button id="copyFrameBtn" aria-label="Copy frame" data-tip="Copy frame|Copy current frame (session only — lost on reload)|Ctrl+C"><i class="fa-solid fa-copy" aria-hidden="true"></i></button>
-    <button id="pasteFrameBtn" aria-label="Paste frame" data-tip="Paste frame|Paste copied frame (session only — lost on reload)|Ctrl+V"><i class="fa-solid fa-paste" aria-hidden="true"></i></button>
-    <button id="deleteFrameBtn" aria-label="Delete frame" data-tip="Delete frame|Remove current frame|Del"><i class="fa-solid fa-trash-can" aria-hidden="true"></i></button>
-    <button id="restoreFrameBtn" aria-label="Restore frame" data-tip="Restore|Bring back last deleted (session only — lost on reload)|Alt+Z"><i class="fa-solid fa-trash-can-arrow-up" aria-hidden="true"></i></button>
+    <button id="copyFrameBtn" aria-label="Copy frame" data-tip="Copy frame|Copy current frame (session only — lost on reload)|Ctrl+C" data-tip-key="tip.copyFrame"><i class="fa-solid fa-copy" aria-hidden="true"></i></button>
+    <button id="pasteFrameBtn" aria-label="Paste frame" data-tip="Paste frame|Paste copied frame (session only — lost on reload)|Ctrl+V" data-tip-key="tip.pasteFrame"><i class="fa-solid fa-paste" aria-hidden="true"></i></button>
+    <button id="deleteFrameBtn" aria-label="Delete frame" data-tip="Delete frame|Remove current frame|Del" data-tip-key="tip.delFrame"><i class="fa-solid fa-trash-can" aria-hidden="true"></i></button>
+    <button id="restoreFrameBtn" aria-label="Restore frame" data-tip="Restore|Bring back last deleted (session only — lost on reload)|Alt+Z" data-tip-key="tip.restoreFrame"><i class="fa-solid fa-trash-can-arrow-up" aria-hidden="true"></i></button>
   </div>
   <div class="frames-strip-wrap" id="framesStripWrap">
     <div class="frames-container" id="framesContainer"></div>
   </div>
-  <button class="add-frame" id="addFrameBtn" data-tip="Add frame|Insert blank frame after current"><i class="fa-solid fa-plus" aria-hidden="true"></i></button>
+  <button class="add-frame" id="addFrameBtn" data-tip="Add frame|Insert blank frame after current" data-tip-key="tip.addFrame"><i class="fa-solid fa-plus" aria-hidden="true"></i></button>
 </div>
 
 <div class="modal" id="modal">

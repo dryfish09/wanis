@@ -149,7 +149,7 @@ const STROKE_LEVELS = [
   { name: 'Med',  window: 10, dist: 0.8, pfSmooth: 0.5, pfStreamline: 0.5 },
   { name: 'High', window: 20, dist: 1.2, pfSmooth: 0.7, pfStreamline: 0.7 }
 ];
-let smoothLevel = 1;
+let smoothLevel = 0;
 
 function applyZoom() {
   canvasWrapper.style.width = Math.round(fitW * zoomLevel) + 'px';
@@ -285,6 +285,76 @@ let confirmThirdCallback = null;
 let renameTargetId = null;
 let recentColors = [];
 let toastTimer = null;
+
+
+// ===== Config + Clipboard persisted in IndexedDB =====
+const CONFIG_KEY = STORAGE_KEY + ':config';
+const CLIPBOARD_KEY = STORAGE_KEY + ':clipboard';
+
+function saveConfig() {
+  const cfg = {
+    smoothLevel,
+    currentTool,
+    currentSize,
+    penSize,
+    eraserSize,
+    currentColor,
+    fillColor,
+    onion: onionBtn ? onionBtn.classList.contains('active') : true,
+    grid: gridBtn ? gridBtn.classList.contains('active') : true,
+    zoom: zoomLevel,
+    updatedAt: Date.now()
+  };
+  Storage.set(CONFIG_KEY, cfg).catch(function(){});
+}
+
+async function loadConfig() {
+  try {
+    const cfg = await Storage.get(CONFIG_KEY);
+    if (!cfg || typeof cfg !== 'object') return;
+    if (typeof cfg.smoothLevel === 'number') {
+      smoothLevel = Math.max(0, Math.min(3, cfg.smoothLevel));
+      if (typeof updateSmoothBtn === 'function') updateSmoothBtn();
+    }
+    if (typeof cfg.currentSize === 'number') currentSize = cfg.currentSize;
+    if (typeof cfg.penSize === 'number') penSize = cfg.penSize;
+    if (typeof cfg.eraserSize === 'number') eraserSize = cfg.eraserSize;
+    if (typeof cfg.currentColor === 'string') {
+      currentColor = cfg.currentColor;
+      if (colorPicker) colorPicker.value = cfg.currentColor;
+    }
+    if (typeof cfg.fillColor === 'string') {
+      fillColor = cfg.fillColor;
+      if (fillColorPicker) fillColorPicker.value = cfg.fillColor;
+    }
+    if (cfg.onion !== undefined && onionBtn) onionBtn.classList.toggle('active', !!cfg.onion);
+    if (cfg.grid !== undefined && gridBtn) gridBtn.classList.toggle('active', !!cfg.grid);
+    if (typeof cfg.zoom === 'number') { zoomLevel = cfg.zoom; if (typeof applyZoom === 'function') applyZoom(); }
+    if (typeof updateSizeUI === 'function') updateSizeUI();
+  } catch (e) { console.warn('[WAnis] loadConfig failed', e); }
+}
+
+function saveClipboardPersist() {
+  try {
+    if (!clipboardFrame) {
+      Storage.del(CLIPBOARD_KEY).catch(function(){});
+      return;
+    }
+    Storage.set(CLIPBOARD_KEY, {
+      commands: clipboardFrame.commands,
+      holdDuration: clipboardFrame.holdDuration
+    }).catch(function(){});
+  } catch(e){}
+}
+
+async function loadClipboardPersist() {
+  try {
+    const c = await Storage.get(CLIPBOARD_KEY);
+    if (c && Array.isArray(c.commands)) {
+      clipboardFrame = new Frame(c.commands, c.holdDuration || 1);
+    }
+  } catch(e){}
+}
 
 function projectSlug() {
   const p = projects[activeProjectId];
@@ -439,6 +509,7 @@ function saveCurrentProject() {
   p.canvasH = CANVAS_H;
   p.recentColors = recentColors.slice();
   p.updatedAt = Date.now();
+  try { saveConfig(); } catch(_) {}
   dirtyProjects.add(activeProjectId);
   persistAll();
 }
@@ -2501,6 +2572,7 @@ function restoreFrame() {
 }
 function copyFrame() {
   clipboardFrame = cloneFrame(frames[currentFrame]);
+  saveClipboardPersist();
   toast(__t('frame.copied'), 2800);
 }
 function pasteFrame() {
@@ -3240,7 +3312,7 @@ fillColorPicker.onchange = e => {
   if (typeof syncSwatches === 'function') syncSwatches();
   scheduleAddRecentColor(e.target.value);
 };
-sizeSlider.oninput = e => {
+sizeSlider.oninput = e => { saveConfig();
   currentSize = parseInt(e.target.value);
   if (currentTool === 'eraser') eraserSize = currentSize;
   else penSize = currentSize;
@@ -3283,8 +3355,8 @@ document.getElementById('clearBtn').onclick = () => {
   }
 };
 
-onionBtn.onclick = () => { onionBtn.classList.toggle('active'); updateOnionSkin(); };
-gridBtn.onclick = () => { gridBtn.classList.toggle('active'); drawGrid(); };
+onionBtn.onclick = () => { onionBtn.classList.toggle('active'); updateOnionSkin(); saveConfig(); };
+gridBtn.onclick = () => { gridBtn.classList.toggle('active'); drawGrid(); saveConfig(); };
 
 document.getElementById('exportPngBtn').onclick = (e) => exportPNG(e.shiftKey);
 document.getElementById('exportZipBtn').onclick = (e) => exportZIP(e.shiftKey);
@@ -3674,6 +3746,8 @@ function updateStatus() {
 async function initProjectSystem() {
   try {
     await Storage.init();
+    try { await loadConfig(); } catch(_) {}
+    try { await loadClipboardPersist(); } catch(_) {}
     let data = null;
     try { data = await Storage.get(STORAGE_KEY); } catch (_) {}
     if (data && data.projects && data.order) {

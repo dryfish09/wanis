@@ -241,6 +241,89 @@
     });
   }
 
+  
+  // ===== Tooltip translations (EN/VI) =====
+  var TIP_EXTRA = {
+    en: {
+      "tip.pen": "Pen|Draw freehand|B",
+      "tip.eraser": "Eraser|Paint to erase strokes|E",
+      "tip.line": "Line|Straight line|L",
+      "tip.rect": "Rectangle|Drag to draw a box|R",
+      "tip.circle": "Circle|Drag to draw an ellipse|C",
+      "tip.fill": "Fill|Bucket-fill a region|F",
+      "tip.text": "Text|Click empty space to add, drag text to move|T",
+      "tip.eyedropper": "Eyedropper|Pick color from canvas|I",
+      "tip.penColor": "Pen color|Tap to pick a colour",
+      "tip.fillColor": "Fill color|Tap to pick a colour",
+      "tip.smooth": "Smoothing|Steadies shaky lines. Tap to change level. Hold Shift while drawing for a straight line",
+      "tip.size": "Brush size|Wheel on canvas also adjusts",
+      "tip.onion": "Onion skin|Faintly show prev/next frame",
+      "tip.grid": "Grid|Show alignment grid",
+      "tip.undo": "Undo|Take back the last thing|Ctrl+Z",
+      "tip.redo": "Redo|Put it back|Ctrl+Y",
+      "tip.clear": "Clear|Clear current frame or all frames",
+      "tip.play": "Play|Preview your animation|Space",
+      "tip.projects": "Projects|Create, switch, rename, or delete projects",
+      "tip.import": "Import|Open a .wanis file, paste data, or load from URL|I",
+      "tip.share": "Share|Get a link anyone can open",
+      "tip.sizeBtn": "Canvas size|Change width and height",
+      "tip.gif": "GIF|Save animation as a GIF|Shift+click = instant download",
+      "tip.mp4": "Video|Save as MP4 (or WebM if needed)|Shift+click = instant",
+      "tip.png": "PNG|Save current frame as image|Shift+click = instant",
+      "tip.zip": "ZIP|Every frame as a numbered PNG (repeated by its hold)|Shift+click = instant",
+      "tip.copyFrame": "Copy frame|Copy current frame|Ctrl+C",
+      "tip.pasteFrame": "Paste frame|Paste copied frame|Ctrl+V",
+      "tip.delFrame": "Delete frame|Remove current frame|Del",
+      "tip.restoreFrame": "Restore|Bring back last deleted|Alt+Z",
+      "tip.addFrame": "Add frame|Insert blank frame after current",
+      "tip.zoomOut": "Zoom out|Ctrl + scroll, or pinch with two fingers|-",
+      "tip.zoomReset": "Fit|Fit the canvas to the screen|0",
+      "tip.zoomIn": "Zoom in|Ctrl + scroll, or pinch with two fingers|+"
+    },
+    vi: {
+      "tip.pen": "Bút|Vẽ tự do|B",
+      "tip.eraser": "Tẩy|Tô để xóa nét|E",
+      "tip.line": "Đoạn thẳng|Vẽ đường thẳng|L",
+      "tip.rect": "Hình chữ nhật|Kéo để vẽ khung|R",
+      "tip.circle": "Hình tròn|Kéo để vẽ elip|C",
+      "tip.fill": "Tô màu|Tô vùng kín|F",
+      "tip.text": "Chữ|Bấm chỗ trống để thêm, kéo chữ để di chuyển|T",
+      "tip.eyedropper": "Hút màu|Lấy màu từ canvas|I",
+      "tip.penColor": "Màu bút|Bấm để chọn màu",
+      "tip.fillColor": "Màu tô|Bấm để chọn màu",
+      "tip.smooth": "Làm mượt|Giảm rung tay. Bấm để đổi mức. Giữ Shift khi vẽ để thành đường thẳng",
+      "tip.size": "Cỡ cọ|Lăn chuột trên canvas cũng chỉnh được",
+      "tip.onion": "Bóng ma|Hiện mờ khung trước/sau",
+      "tip.grid": "Lưới|Hiện lưới căn chỉnh",
+      "tip.undo": "Hoàn tác|Trả lại thao tác vừa làm|Ctrl+Z",
+      "tip.redo": "Làm lại|Lấy lại thao tác vừa hoàn tác|Ctrl+Y",
+      "tip.clear": "Xóa|Xóa khung hiện tại hoặc tất cả khung",
+      "tip.play": "Phát|Xem trước hoạt hình|Space",
+      "tip.projects": "Dự án|Tạo, chuyển, đổi tên, hoặc xóa dự án",
+      "tip.import": "Nhập|Mở file .wanis, dán dữ liệu, hoặc tải từ URL|I",
+      "tip.share": "Chia sẻ|Lấy liên kết ai cũng mở được",
+      "tip.sizeBtn": "Kích thước khung|Đổi rộng và cao",
+      "tip.gif": "GIF|Lưu hoạt hình thành GIF|Shift+click = tải ngay",
+      "tip.mp4": "Video|Lưu thành MP4 (hoặc WebM nếu cần)|Shift+click = tải ngay",
+      "tip.png": "PNG|Lưu khung hiện tại thành ảnh|Shift+click = tải ngay",
+      "tip.zip": "ZIP|Mỗi khung thành PNG đánh số (lặp theo hold)|Shift+click = tải ngay",
+      "tip.copyFrame": "Sao chép khung|Sao chép khung hiện tại|Ctrl+C",
+      "tip.pasteFrame": "Dán khung|Dán khung đã sao chép|Ctrl+V",
+      "tip.delFrame": "Xóa khung|Xóa khung hiện tại|Del",
+      "tip.restoreFrame": "Khôi phục|Lấy lại khung vừa xóa|Alt+Z",
+      "tip.addFrame": "Thêm khung|Chèn khung trống sau khung hiện tại",
+      "tip.zoomOut": "Thu nhỏ|Ctrl + lăn chuột, hoặc chụm 2 ngón tay|-",
+      "tip.zoomReset": "Vừa khung|Vừa khung vào màn hình|0",
+      "tip.zoomIn": "Phóng to|Ctrl + lăn chuột, hoặc chụm 2 ngón tay|+"
+    }
+  };
+  if (typeof TIP_EXTRA === "object" && TIP_EXTRA) {
+    Object.keys(TIP_EXTRA).forEach(function (lang) {
+      if (!DICT[lang]) DICT[lang] = {};
+      Object.keys(TIP_EXTRA[lang]).forEach(function (k) { DICT[lang][k] = TIP_EXTRA[lang][k]; });
+    });
+  }
+
   var REVERSE_EN = {};
   for (var k in DICT.en) {
     if (Object.prototype.hasOwnProperty.call(DICT.en, k)) {
@@ -290,6 +373,14 @@
       el.setAttribute("placeholder", t(key));
     });
     document.querySelectorAll("[data-tip]").forEach(function (el) {
+      // Nếu có data-tip-key -> dùng key
+      var key = el.getAttribute("data-tip-key");
+      if (key) {
+        var val = t(key);
+        if (val && val !== key) el.setAttribute("data-tip", val);
+        return;
+      }
+      // Fallback: dịch theo reverse dictionary
       if (!el.hasAttribute("data-tip-en")) {
         el.setAttribute("data-tip-en", el.getAttribute("data-tip") || "");
       }
