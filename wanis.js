@@ -139,18 +139,8 @@ const toastEl = document.getElementById('toastEl');
 
 const canvasScroll = document.getElementById('canvasScroll');
 const zoomResetBtn = document.getElementById('zoomResetBtn');
-const smoothBtn = document.getElementById('smoothBtn');
 let zoomLevel = 1, fitW = 0, fitH = 0;
 const ZOOM_MIN = 0.5, ZOOM_MAX = 6;
-// Stroke smoothing levels: how many recent points are averaged, and the minimum step between points.
-const STROKE_LEVELS = [
-  { name: 'Off',  window: 1,  dist: 0.2, pfSmooth: 0.0, pfStreamline: 0.0 },
-  { name: 'Low',  window: 5,  dist: 0.5, pfSmooth: 0.3, pfStreamline: 0.3 },
-  { name: 'Med',  window: 10, dist: 0.8, pfSmooth: 0.5, pfStreamline: 0.5 },
-  { name: 'High', window: 20, dist: 1.2, pfSmooth: 0.7, pfStreamline: 0.7 }
-];
-let smoothLevel = 0;
-
 function applyZoom() {
   canvasWrapper.style.width = Math.round(fitW * zoomLevel) + 'px';
   canvasWrapper.style.height = Math.round(fitH * zoomLevel) + 'px';
@@ -171,14 +161,6 @@ function zoomAt(newZoom, cx, cy) {
   const wr1 = canvasWrapper.getBoundingClientRect();
   canvasScroll.scrollLeft += (wr1.left - sr.left) - (ax - fx * canvasWrapper.offsetWidth);
   canvasScroll.scrollTop += (wr1.top - sr.top) - (ay - fy * canvasWrapper.offsetHeight);
-}
-function updateSmoothBtn() {
-  smoothBtn.querySelector('.smooth-lbl').textContent = STROKE_LEVELS[smoothLevel].name;
-}
-function cycleSmooth() {
-  smoothLevel = (smoothLevel + 1) % STROKE_LEVELS.length;
-  updateSmoothBtn();
-  flashStatus(__tf('status.smoothing', [STROKE_LEVELS[smoothLevel].name]));
 }
 // Adds one raw pointer sample to the live stroke. Points are stored smoothed; the stroke is drawn as
 // quadratic curves through the midpoints, which matches how applyCommand replays it later.
@@ -243,30 +225,13 @@ function renderLiveStroke() {
 }
 function strokeAddRaw(pos) {
   if (!liveStroke) return;
-  const lvl = STROKE_LEVELS[smoothLevel] || STROKE_LEVELS[1];
   const pts = liveStroke.points;
-  const prev = pts.at(-1);
-
-  // Lọc điểm nhảy cóc (lỗi cảm ứng)
+  const prev = pts[pts.length - 1];
   if (prev) {
-    const d = Math.hypot(pos.x - prev.x, pos.y - prev.y);
-    if (d > 200) return;
+    if (Math.hypot(pos.x - prev.x, pos.y - prev.y) > 200) return;
+    if (Math.hypot(pos.x - prev.x, pos.y - prev.y) < 0.8) return;
   }
-
-  smoothBuffer.push(pos);
-  lastRawPos = pos;
-  if (smoothBuffer.length > lvl.window) smoothBuffer.shift();
-  const avg = averagePoint(smoothBuffer);
-
-  if (!prev) {
-    pts.push(avg);
-    renderLiveStroke();
-    return;
-  }
-
-  // Ngưỡng dist thấp để không mất nét khi tay chậm
-  if (Math.hypot(avg.x - prev.x, avg.y - prev.y) < Math.max(0.3, lvl.dist * 0.5)) return;
-  pts.push(avg);
+  pts.push(pos);
   renderLiveStroke();
 }
 
@@ -285,7 +250,6 @@ let confirmThirdCallback = null;
 let renameTargetId = null;
 let recentColors = [];
 let toastTimer = null;
-
 
 // ===== Config + Clipboard persisted in IndexedDB =====
 const CONFIG_KEY = STORAGE_KEY + ':config';
@@ -389,7 +353,6 @@ function setAutosaveState(state) {
     el.title = 'Save failed';
   }
 }
-
 
 // ===== Storage quota governance + eviction =====
 let _quotaCache = { ts: 0, usage: 0, quota: 0 };
@@ -559,7 +522,6 @@ function compactCommand(cmd) {
       for (const p of simp) flat.push(Math.round(p.x), Math.round(p.y));
       const arr = [cmd.type === 'pen' ? 'p' : 'e', cmd.color, Math.round(cmd.size), flat];
       // Chi them smoothLevel khi != 1 (mac dinh)
-      if (cmd.smoothLevel != null && cmd.smoothLevel !== 1) arr.push(cmd.smoothLevel);
       return arr;
     }
     case 'line':
@@ -583,8 +545,7 @@ function expandCommand(arr) {
       const pts = [];
       const flat = arr[3] || [];
       for (let i = 0; i < flat.length; i += 2) pts.push({ x: flat[i], y: flat[i+1] });
-      const sLvl = (typeof arr[4] === 'number' && arr[4] >= 0 && arr[4] < 4) ? arr[4] : 1;
-      return { type: arr[0] === 'p' ? 'pen' : 'eraser', color: arr[1], size: arr[2], points: pts, smoothLevel: sLvl };
+      return { type: arr[0] === 'p' ? 'pen' : 'eraser', color: arr[1], size: arr[2], points: pts };
     }
     case 'l': return { type: 'line', color: arr[1], size: arr[2], x1: arr[3], y1: arr[4], x2: arr[5], y2: arr[6] };
     case 'r': return { type: 'rect', color: arr[1], size: arr[2], x1: arr[3], y1: arr[4], x2: arr[5], y2: arr[6] };
@@ -1064,9 +1025,6 @@ function sanitizeCommand(c) {
   if (c.type === 'pen' || c.type === 'eraser') {
     if (!Array.isArray(c.points)) return null;
     o.points = c.points.slice(0, 50000).map(p => ({ x: n(p && p.x), y: n(p && p.y) }));
-    if (typeof c.smoothLevel === 'number' && c.smoothLevel >= 0 && c.smoothLevel <= 3) {
-      o.smoothLevel = Math.floor(c.smoothLevel);
-    }
   } else if (c.type === 'fill') {
     o.x = n(c.x); o.y = n(c.y);
   } else if (c.type === 'text') {
@@ -1851,8 +1809,7 @@ function applyCommand(cmd, c) {
       const pts = cmd.points;
       if (!pts || pts.length === 0) break;
       if (pts.length > 1 && pfGetStroke) {
-        const lvl = STROKE_LEVELS[cmd.smoothLevel != null ? cmd.smoothLevel : 1] || STROKE_LEVELS[1];
-        fillPenOutline(c, pts, cmd.size, cmd.color, lvl.pfSmooth, lvl.pfStreamline);
+        fillPenOutline(c, pts, cmd.size, cmd.color, 0.3, 0.3);
         break;
       }
       if (pts.length === 1) {
@@ -2348,7 +2305,7 @@ function startDraw(e) {
 
   if (currentTool === 'pen' || currentTool === 'eraser') {
     const color = currentTool === 'eraser' ? '#ffffff' : currentColor;
-    liveStroke = { type: currentTool, color, size: currentSize, points: [pos], tail: pos, straight: !!e.shiftKey, smoothLevel: smoothLevel };
+    liveStroke = { type: currentTool, color, size: currentSize, points: [pos], tail: pos, straight: !!e.shiftKey };
     smoothBuffer = [pos];
     lastRawPos = null;
     ctx.fillStyle = color;
@@ -2450,7 +2407,6 @@ function endDraw() {
     
     // Tinh outline 1 lan duy nhat va luu vao command
     if (liveStroke.points.length > 1 && pfGetStroke) {
-      const lvl = STROKE_LEVELS[liveStroke.smoothLevel != null ? liveStroke.smoothLevel : 1] || STROKE_LEVELS[1];
       liveStroke._unused_outline = pfGetStroke(liveStroke.points.map(p => [p.x, p.y, 0.5]), { 
         size: liveStroke.size, thinning: 0.5, smoothing: lvl.pfSmooth, streamline: lvl.pfStreamline 
       });
@@ -3805,7 +3761,6 @@ loadModule([
 document.getElementById('zoomInBtn').onclick = () => zoomAt(zoomLevel * 1.25);
 document.getElementById('zoomOutBtn').onclick = () => zoomAt(zoomLevel / 1.25);
 zoomResetBtn.onclick = () => zoomAt(1);
-smoothBtn.onclick = cycleSmooth;
 updateSmoothBtn();
 document.addEventListener('keydown', (e) => {
   if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || document.querySelector('.modal.show')) return;
@@ -3848,7 +3803,6 @@ if (document.fonts && document.fonts.load) {
   });
 }
 
-
 // ===== Đảm bảo debug panel tồn tại và không bị che =====
 (function() {
   function ensureDebugBtn() {
@@ -3867,7 +3821,6 @@ if (document.fonts && document.fonts.load) {
     setTimeout(ensureDebugBtn, 1000);
   });
 })();
-
 
 // Khi font load xong, re-render để chữ tiếng Việt hiển thị đúng font
 if (typeof window !== 'undefined' && window.addEventListener) {
